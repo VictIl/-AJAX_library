@@ -1,0 +1,48 @@
+// schemaParser.ts
+
+import { FieldDefinition, ParsedSchema } from "../../types";
+import { Logger } from "../../formProcessing/logger";
+import {handleError} from "../../formProcessing/errorHandler";
+
+export function parseSchema(jsonConfig: any): ParsedSchema {
+    try {
+        if (!jsonConfig || typeof jsonConfig !== "object") {
+            throw new Error("Invalid config: must be a non-null object.");
+        }
+
+        if (!Array.isArray(jsonConfig.fields)) {
+            throw new Error("Invalid config: 'fields' must be an array.");
+        }
+
+        const fields: FieldDefinition[] = jsonConfig.fields.map((field: any) => {
+            if (!field.id || !field.type) {
+                Logger.logWarning(`Skipping field with missing id/type: ${JSON.stringify(field)}`, "parseSchema");
+                // throw new Error(`Invalid field definition: "id" and "type" are required. Field: ${JSON.stringify(field)}`);
+                return null;
+            }
+
+            return {
+                id: field.id,
+                type: field.type,
+                label: field.label || "",
+                options: field.options || [],
+                value: field.value || null,
+                validations: field.validations || [],
+                conditionalTriggers: field.conditionalTriggers || [],
+                isVisible: true,
+                accept: field.accept || undefined,
+                asyncValidationEndpoint: field.asyncValidationEndpoint || undefined
+            };
+        }).filter(Boolean);
+
+        Logger.logInfo("Schema parsed successfully", "parseSchema");
+        return {fields};
+    } catch (error) {
+        if (error instanceof Error) {
+            handleError(error, "parseSchema", true);
+        } else {
+            handleError(new Error("Unknown error occurred in parseSchema"), "parseSchema");
+        }
+        return { fields: [] };
+    }
+}

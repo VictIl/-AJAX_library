@@ -6,21 +6,25 @@ export function evaluateConditions(
     parsedSchema: ParsedSchema,
     currentFormData: Record<string, any>
 ): ParsedSchema {
+    //console.log("Evaluating conditions with form data:", currentFormData);
+
     const updatedFields: FieldDefinition[] = parsedSchema.fields.map(field => {
         if (!field.conditionalTriggers) {
-            return field; // No conditions, return field as-is
+            return field; // No conditions
         }
 
-        let isVisible = true; // Default to visible
+        let isVisible = true;
 
         field.conditionalTriggers.forEach(trigger => {
             const currentValue = currentFormData[trigger.fieldId];
+            //console.log(`Checking condition: If ${trigger.fieldId} == ${trigger.value}, show/hide ${field.id}`);
+
             if (currentValue === trigger.value) {
-                // Apply show/hide rules
+                console.log(`Condition met! Showing '${field.id}'`);
                 trigger.showFields?.forEach(fId => showField(fId));
                 trigger.hideFields?.forEach(fId => hideField(fId));
             } else {
-                // If condition not met, assume hiding
+                console.log(`Condition not met. Hiding '${field.id}'`);
                 isVisible = false;
             }
         });
@@ -28,18 +32,23 @@ export function evaluateConditions(
         return { ...field, isVisible };
     });
 
-    return { fields: updatedFields };
+    return {     ...parsedSchema,fields: updatedFields };
 }
 
 function showField(fieldId: string): void {
-    const fieldEl = document.getElementById(fieldId);
+    console.log(`Attempting to show field: ${fieldId}`);
+    const fieldEl = document.getElementById(`container-${fieldId}`);
+    if (!fieldEl) {
+        console.warn(`Cannot show '${fieldId}': Element not found in DOM`);
+        return;
+    }
     if (fieldEl) {
-        fieldEl.style.display = "";
+        fieldEl.style.display = "block";
     }
 }
 
 function hideField(fieldId: string): void {
-    const fieldEl = document.getElementById(fieldId);
+    const fieldEl = document.getElementById(`container-${fieldId}`);
     if (fieldEl) {
         fieldEl.style.display = "none";
     }

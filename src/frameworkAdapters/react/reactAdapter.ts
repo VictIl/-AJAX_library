@@ -1,11 +1,29 @@
-// // src/hooks/useFormGenerator.ts
+// src/frameworkAdapters/react/reactAdapter.ts
+
+import { ParsedSchema } from "../../types";
+
+export class ReactAdapter {
+    useFormGenerator(schema: ParsedSchema): any {
+        // returns fields, updateField..
+    }
+
+    // hook for integrating state saving into React’s lifecycle
+    useDebouncedState(formId: string, delay?: number): {
+        state: any;
+        updateState: (fieldId: string, value: any) => void
+    } | null {
+        return null;
+    }
+    // hook that triggers saving when fields change (opt-in)
+    useAutoSave(): void {}
+}
+
 // import { useState } from 'react';
-// import { ConfigurationParser } from '../../config/configurationParser';
 // import { validateField } from '../../formProcessing/validationEngine';
 // import { FieldDefinition , ParsedSchema} from '../../types';
 //
 // export function useFormGenerator(config: ParsedSchema) {
-//   const parser = new ConfigurationParser(config);
+//   const parser = new ParseSchema(config);
 //   const [fields, setFields] = useState<FieldDefinition[]>(parser.parse());
 //   const [errors, setErrors] = useState<Record<string, string>>({});
 //

@@ -1,75 +1,109 @@
-import { ParsedSchema, FieldDefinition } from "../../types";
+// src/core/FormGenerator.ts
+import { ParsedSchema } from "../../types";
 import { createFormElement, createFieldElement } from "../renderFormEngine";
 import { evaluateConditions } from "../conditionalLogicHandler";
 import { validateField } from "../../formProcessing/validationEngine";
-import { sendValidationRequest } from "../../formProcessing/ajaxHandler";
+import { AJAXHandler } from "../../formProcessing/ajaxHandler";
 import { Logger } from "../../formProcessing/logger";
+import { renderLayoutMode } from "./layoutEngine";
+import { StateManager } from "../../stateManagment/stateManager";
+import { debounce } from "../../utils/debounce";
+import { StateRepository } from "../../types";
+import '../../../public/library.css';
 
-export function generateForm(parsedSchema: ParsedSchema, formData: Record<string, any>): HTMLElement {
-    Logger.logInfo("Generating form...", "formGenerator");
+export class FormGenerator {
+    private formId: string;
+    private formEl: HTMLFormElement;
+    private savedData: Record<string, any>;
+    private debouncedSave: (data: any) => void;
 
-    let updatedSchema = evaluateConditions(parsedSchema, formData);
-    const formEl = createFormElement();
+    constructor(
+        private parsedSchema: ParsedSchema,
+        private formData: Record<string, any>,
+        private stateManager: StateManager
+    ) {
+        this.formId = parsedSchema.formId || this.generateUUID();
+        this.savedData = this.stateManager.loadState(this.formId) || {};
+        Object.assign(this.formData, this.savedData);
+        this.formEl = createFormElement();
+        this.debouncedSave = debounce((data) => this.stateManager.saveState(this.formId, data), 300);
+    }
 
-    updatedSchema.fields.forEach((field) => {
-        if (field.isVisible !== false) {
-            const fieldEl = createFieldElement(field);
+    public generate(): HTMLElement {
+        Logger.logInfo("Generating form...", "FormGenerator");
+        const updatedSchema = evaluateConditions(this.parsedSchema, this.formData);
+        const layoutMap = renderLayoutMode(this.parsedSchema.layout, this.formEl);
 
-            // Create error message container
-            const errorContainer = document.createElement("div");
-            errorContainer.classList.add("error-message");
-            errorContainer.style.color = "red";
+        updatedSchema.fields.forEach(field => {
+            const fieldWrapper = createFieldElement(field);
+            const fieldEl = fieldWrapper.querySelector("input, select") as HTMLInputElement | HTMLSelectElement;
+
+            if (!fieldEl) return;
+
+            const savedValue = this.savedData[field.id];
+            if (savedValue !== undefined) {
+                fieldEl.value = savedValue;
+                field.value = savedValue;
+            }
+
+            fieldEl.setAttribute("autocomplete", "off");
+            const errorContainer = this.createErrorContainer();
 
             fieldEl.addEventListener("input", (event) => {
-                const target = event.target as HTMLInputElement;
+                const target = event.target as HTMLInputElement | HTMLSelectElement;
                 field.value = target.value;
+                this.formData[field.id] = target.value;
+                this.debouncedSave({ ...this.formData });
 
-                const validationResult = validateField(field);
-                const isValid = validationResult.valid;
-
-                fieldEl.classList.toggle("valid", isValid);
-                fieldEl.classList.toggle("invalid", !isValid);
-
-                errorContainer.innerText = isValid ? "" : validationResult.errorMessage || "Invalid input.";
-                errorContainer.style.display = isValid ? "none" : "inline-block";
-
-                updatedSchema = evaluateConditions(parsedSchema, formData);
-                updateConditionalFields(updatedSchema, formEl);
+                const result = validateField(field);
+                fieldEl.classList.toggle("valid", result.valid);
+                fieldEl.classList.toggle("invalid", !result.valid);
+                errorContainer.innerText = result.valid ? "" : result.errorMessage || "Invalid input.";
+                errorContainer.style.display = result.valid ? "none" : "inline-block";
             });
 
             if (field.asyncValidationEndpoint) {
                 fieldEl.addEventListener("blur", async () => {
-                    const validationResult = await sendValidationRequest(field.asyncValidationEndpoint!, field.id, field.value);
-                    if (!validationResult.valid) {
-                        fieldEl.style.borderColor = "red";
-                        Logger.logWarning(`Async Validation Failed for ${field.id}: ${validationResult.errorMessage}`, "formGenerator");
-                    } else {
-                        fieldEl.style.borderColor = "green";
-                    }
+                    const result = await AJAXHandler.sendValidationRequest(field.asyncValidationEndpoint!, field.id, field.value);
+                    fieldEl.style.borderColor = result.valid ? "green" : "red";
                 });
             }
 
-            formEl.appendChild(fieldEl);
-            formEl.appendChild(errorContainer);
-        } else {
-            Logger.logInfo(`Field '${field.id}' is hidden due to conditional logic`, "formGenerator");
+            const wrapper = layoutMap.get(field.id) || this.createDefaultWrapper(field.id);
+            wrapper.appendChild(fieldEl);
+            wrapper.appendChild(errorContainer);
+            if (!layoutMap.get(field.id)) this.formEl.appendChild(wrapper);
+        });
+
+        this.injectStyles();
+        return this.formEl;
+    }
+
+    private createDefaultWrapper(fieldId: string): HTMLDivElement {
+        const wrapper = document.createElement("div");
+        wrapper.id = `container-${fieldId}`;
+        wrapper.classList.add("field-wrapper");
+        return wrapper;
+    }
+
+    private createErrorContainer(): HTMLDivElement {
+        const div = document.createElement("div");
+        div.classList.add("error-message");
+        div.style.color = "red";
+        return div;
+    }
+
+    private injectStyles() {
+        if (!document.getElementById("library-css")) {
+            const link = document.createElement("link");
+            link.id = "library-css";
+            link.rel = "stylesheet";
+            link.href = "/library.css";
+            document.head.appendChild(link);
         }
-    });
+    }
 
-    Logger.logInfo("Form generated successfully.", "formGenerator");
-    return formEl;
-}
-
-// hide/show fields based on new conditional evaluations
-function updateConditionalFields(updatedSchema: ParsedSchema, formEl: HTMLElement) {
-    updatedSchema.fields.forEach((field) => {
-        const fieldEl = document.getElementById(field.id);
-        if (!fieldEl) return;
-
-        if (field.isVisible) {
-            fieldEl.style.display = "block";
-        } else {
-            fieldEl.style.display = "none";
-        }
-    });
+    private generateUUID(): string {
+        return crypto.randomUUID();
+    }
 }

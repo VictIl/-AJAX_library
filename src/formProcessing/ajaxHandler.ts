@@ -1,18 +1,54 @@
-// ajaxHandler.ts
+export class AJAXHandler {
+    private static globalHeaders: Record<string, string> = {
+        "Content-Type": "application/json"
+    };
 
-export async function sendValidationRequest(endpoint: string, fieldId: string, value: any): Promise<any> {
-    try {
-        const response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ fieldId, value }),
-        });
+    static setGlobalHeaders(headers: Record<string, string>) {
+        this.globalHeaders = { ...this.globalHeaders, ...headers };
+    }
 
-        if (!response.ok) throw new Error(`Server responded with ${response.status}`);
+    static async post(url: string, payload: object): Promise<any> {
+        try {
+            const headers = { ...this.globalHeaders };
+            const csrf = this.getCSRFToken();
+            if (csrf) headers["X-CSRF-Token"] = csrf;
 
-        return await response.json();
-    } catch (error) {
-        console.error(`AJAX error: ${error}`);
-        return { valid: false, errorMessage: "Server validation failed" };
+            const res = await fetch(url, {
+                method: "POST",
+                headers,
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error(`Status ${res.status}`);
+            return await res.json();
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            console.error("AJAX POST Error:", err);
+            return { success: false, error: message };
+        }
+    }
+
+    static async fetchData(url: string): Promise<any> {
+        try {
+            const res = await fetch(url, {
+                method: "GET",
+                headers: this.globalHeaders
+            });
+            return await res.json();
+        } catch (e) {
+            console.error("AJAX GET Error:", e);
+            return null;
+        }
+    }
+
+    static async sendValidationRequest(endpoint: string, fieldId: string, value: any): Promise<any> {
+        return this.post(endpoint, { fieldId, value });
+    }
+
+    static getCSRFToken(): string | null {
+        const tokenMeta = document.querySelector('meta[name="csrf-token"]');
+        if (tokenMeta) return tokenMeta.getAttribute("content");
+
+        const csrfCookie = document.cookie.split("; ").find(row => row.startsWith("XSRF-TOKEN="));
+        return csrfCookie ? csrfCookie.split("=")[1] : null;
     }
 }

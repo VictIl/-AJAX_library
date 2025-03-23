@@ -1,13 +1,9 @@
 // repositories/validationRuleRepository.ts
 
-import {FieldDefinition} from "../types";
+import {FieldDefinition, ValidationResult} from "../types";
 
-interface ValidationResult {
-    valid: boolean;
-    errorMessage?: string;
-}
+type ValidationRuleFunction = (value: any, params?: any, field?: FieldDefinition) => ValidationResult;
 
-type ValidationRuleFunction = (value: any, params?: any) => ValidationResult;
 
 const validationRulesRegistry: { [ruleName: string]: ValidationRuleFunction } = {};
 
@@ -50,18 +46,24 @@ registerValidationRule("required", (value: any): ValidationResult => {
 
 //QUESTIONABLE
 registerValidationRule("fileType", (value: any, params: undefined, field?: FieldDefinition): ValidationResult => {
-    if (!(value instanceof File)) {
+    if (!field || !field.id) {
+        return { valid: false, errorMessage: "File field is not defined." };
+    }
+
+    const fileInput = document.getElementById(field.id) as HTMLInputElement | null;
+    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
         return { valid: false, errorMessage: "No file selected." };
     }
 
-    const allowedTypes = field?.accept?.split(", ") || []; // Use "accept" field
-    const isValid = allowedTypes.includes(value.type);
+    const allowedTypes = field.accept?.split(", ") || [];
+    const isValid = Array.from(fileInput.files).every(file => allowedTypes.includes(file.type));
 
     return {
         valid: isValid,
         errorMessage: isValid ? undefined : `Invalid file type. Allowed: ${allowedTypes.join(", ")}.`,
     };
 });
+
 
 registerValidationRule("minLength", (value: any, params: { length: number; message?: string }): ValidationResult => {
     if (typeof value !== "string") return { valid: false, errorMessage: "Value must be a string" };

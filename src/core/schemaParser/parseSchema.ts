@@ -36,13 +36,22 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
         }).filter(Boolean);
 
         Logger.logInfo("Schema parsed successfully", "parseSchema");
-        return {fields};
+        //RECHECK
+        return {
+            formId: jsonConfig.formId || "",
+            fields,
+            layout: jsonConfig.layout || [],
+        };
     } catch (error) {
         if (error instanceof Error) {
             handleError(error, "parseSchema", true);
         } else {
             handleError(new Error("Unknown error occurred in parseSchema"), "parseSchema");
         }
-        return { fields: [] };
+        return {
+            formId: jsonConfig.formId || "",
+            fields: [],
+            layout: jsonConfig.layout || []
+        };
     }
 }

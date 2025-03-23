@@ -1,0 +1,99 @@
+/* Default input styling */
+.default-input, input {
+    background-color: #e6e6e6;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 5px;
+    margin-bottom: 10px;
+}
+body{
+    background: #afabb1 ;
+}
+/* Validation colors */
+.valid {
+    width:fit-content;
+    height: fit-content;
+    border-radius: 3px;
+    background-color: rgba(75, 186, 100, 0.38);
+    border: 2px solid green;
+}
+
+.invalid {
+    width:fit-content;
+    height: fit-content;
+    border-radius: 3px;
+    background-color: white;
+    border: 2px solid red;
+}
+
+/* Error messages */
+.error-message {
+    display: inline-block;
+    color: #ad180c;
+    margin-left: 10px;
+}
+
+/* Field container */
+.field-container {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 1rem;
+}
+
+/* Image preview container */
+.image-preview-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* Image preview */
+.image-preview {
+    max-width: 240px;
+    margin: 2px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+/* Remove button */
+.image-remove-btn {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    border: none;
+    background: rgba(128, 128, 128, 0.4);
+    color: #2e2e2e;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 0;
+}
+.image-remove-btn:hover {
+    background: rgba(128, 128, 128, 0.6);
+    color: black;
+}
+section {
+    margin-bottom: 2rem;
+}
+
+.layout-row {
+    display: flex;
+    gap: 2rem;
+}
+
+.layout-column {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.field-wrapper {
+    display: flex;
+    flex-direction: column;
+}

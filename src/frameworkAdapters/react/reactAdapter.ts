@@ -22,8 +22,8 @@ export class ReactAdapter {
 // import { validateField } from '../../formProcessing/validationEngine';
 // import { FieldDefinition , ParsedSchema} from '../../types';
 //
-// export function useFormGenerator(config: ParsedSchema) {
-//   const parser = new ParseSchema(config);
+// export function useFormGenerator(config.ts: ParsedSchema) {
+//   const parser = new ParseSchema(config.ts);
 //   const [fields, setFields] = useState<FieldDefinition[]>(parser.parse());
 //   const [errors, setErrors] = useState<Record<string, string>>({});
 //

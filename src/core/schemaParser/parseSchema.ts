@@ -2,16 +2,16 @@
 
 import { FieldDefinition, ParsedSchema } from "../../types";
 import { Logger } from "../../formProcessing/logger";
-import {handleError} from "../../formProcessing/errorHandler";
+import {ErrorHandler} from "../../formProcessing/errorHandler";
 
 export function parseSchema(jsonConfig: any): ParsedSchema {
     try {
         if (!jsonConfig || typeof jsonConfig !== "object") {
-            throw new Error("Invalid config: must be a non-null object.");
+            throw new Error("Invalid config.ts: must be a non-null object.");
         }
 
         if (!Array.isArray(jsonConfig.fields)) {
-            throw new Error("Invalid config: 'fields' must be an array.");
+            throw new Error("Invalid config.ts: 'fields' must be an array.");
         }
 
         const fields: FieldDefinition[] = jsonConfig.fields.map((field: any) => {
@@ -43,11 +43,8 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
             layout: jsonConfig.layout || [],
         };
     } catch (error) {
-        if (error instanceof Error) {
-            handleError(error, "parseSchema", true);
-        } else {
-            handleError(new Error("Unknown error occurred in parseSchema"), "parseSchema");
-        }
+        const err = error instanceof Error ? error : new Error("Unknown error occurred in parseSchema");
+        Logger.logError(err.message, "parseSchema", err);
         return {
             formId: jsonConfig.formId || "",
             fields: [],

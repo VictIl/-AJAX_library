@@ -51,4 +51,22 @@ export class AJAXHandler {
         const csrfCookie = document.cookie.split("; ").find(row => row.startsWith("XSRF-TOKEN="));
         return csrfCookie ? csrfCookie.split("=")[1] : null;
     }
+    static async retryableFetch(
+        url: string,
+        options: RequestInit,
+        retries = 2,
+        delay = 300
+    ): Promise<Response> {
+        let lastError;
+        for (let i = 0; i <= retries; i++) {
+            try {
+                return await fetch(url, options);
+            } catch (err) {
+                lastError = err;
+                await new Promise((res) => setTimeout(res, delay));
+            }
+        }
+        throw lastError;
+    }
+
 }

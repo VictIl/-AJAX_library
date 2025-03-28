@@ -3,8 +3,13 @@
 import { getValidationRule } from "../repositories/validationRuleRepository";
 import { FieldDefinition, ValidationResult, ValidationRule } from "../types";
 import { Logger } from "./logger";
+import { ErrorHandler } from "./errorHandler";
 
-export function validateField(field: FieldDefinition): ValidationResult {
+
+export function validateField(
+    field: FieldDefinition,
+    errorHandler?: ErrorHandler
+): ValidationResult {
     field.value = typeof field.value === "string" ? sanitizeInput(field.value) : field.value;
 
     const errors: string[] = [];
@@ -14,12 +19,13 @@ export function validateField(field: FieldDefinition): ValidationResult {
             const ruleFn = getValidationRule(rule.rule);
 
             if (!ruleFn) {
-                errors.push(`Unknown validation rule: ${rule.rule}`);
-                Logger.logError(`Unknown validation rule '${rule.rule}' for field '${field.id}'`, "validateField");
+                const message = `Unknown validation rule: ${rule.rule}`;
+                errors.push(message);
+                Logger.logError(message, "validateField");
+                errorHandler?.logDevError(new Error(message));
                 return;
             }
 
-            // ✅ Always pass `field` so fileType validation has access to it
             const validationResult = ruleFn(field.value, rule.value, field);
 
             if (!validationResult.valid) {
@@ -37,6 +43,6 @@ export function validateField(field: FieldDefinition): ValidationResult {
 
 function sanitizeInput(value: string): string {
     const div = document.createElement("div");
-    div.innerText = value; // Escape any potential HTML
+    div.innerText = value;
     return div.innerHTML;
 }

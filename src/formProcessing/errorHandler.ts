@@ -40,19 +40,25 @@ export class ErrorHandler {
 
     showFormError(message: string) {
         let banner = this.formEl.querySelector(".form-error-banner");
+
         if (!banner) {
             banner = document.createElement("div");
             banner.classList.add("form-error-banner");
-            this.formEl.prepend(banner);
+            this.formEl.insertBefore(banner, this.formEl.firstChild); // 🔁 safer than prepend
         }
+
         banner.textContent = message;
         banner.classList.add("visible");
     }
 
     clearFormError() {
         const banner = this.formEl.querySelector(".form-error-banner");
-        if (banner) banner.remove();
+        if (banner) {
+            banner.textContent = "";
+            banner.classList.remove("visible");
+        }
     }
+
 
     logDevError(error: unknown) {
         if (this.config.enableLogging) {

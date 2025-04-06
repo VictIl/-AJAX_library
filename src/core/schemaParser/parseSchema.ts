@@ -27,6 +27,8 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
                 label: field.label || "",
                 options: field.options || [],
                 value: field.value || null,
+                note: field.note||undefined,
+                notePosition: field.notePosition||"",
                 validations: field.validations || [],
                 conditionalTriggers: field.conditionalTriggers || [],
                 isVisible: true,
@@ -41,6 +43,7 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
             formId: jsonConfig.formId || "",
             fields,
             layout: jsonConfig.layout || [],
+            formOptions: jsonConfig.formOptions || {}
         };
     } catch (error) {
         const err = error instanceof Error ? error : new Error("Unknown error occurred in parseSchema");

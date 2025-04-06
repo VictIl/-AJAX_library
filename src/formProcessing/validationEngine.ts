@@ -46,3 +46,36 @@ function sanitizeInput(value: string): string {
     div.innerText = value;
     return div.innerHTML;
 }
+
+export function validateFieldsInStep(
+    container: HTMLElement,
+    fieldDefs: FieldDefinition[],
+    errorHandler: ErrorHandler
+): boolean {
+    const fields = Array.from(container.querySelectorAll("input, select, textarea"));
+    const fieldMap = new Map(fieldDefs.map(def => [def.id, def]));
+    let isValid = true;
+
+    fields.forEach((el) => {
+        const fieldId = el.id;
+        const fieldDef = fieldMap.get(fieldId);
+        if (!fieldDef) return;
+
+        const result = validateField(fieldDef, errorHandler);
+
+        el.classList.toggle("valid", result.valid);
+        el.classList.toggle("invalid", !result.valid);
+
+        const errorContainer = document.querySelector(`#error-${fieldId}`) as HTMLElement;
+        if (!result.valid && errorContainer) {
+            errorContainer.innerText = result.errorMessage || "Invalid";
+            errorContainer.style.display = "inline-block";
+            isValid = false;
+        } else if (errorContainer) {
+            errorContainer.innerText = "";
+            errorContainer.style.display = "none";
+        }
+    });
+
+    return isValid;
+}

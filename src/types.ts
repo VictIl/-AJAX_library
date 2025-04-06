@@ -19,6 +19,8 @@ export interface FieldDefinition {
     type: string;
     options?: string[];
     value?: any;
+    note?: string;
+    notePosition?: "above" | "help-icon";
     validations?: ValidationRule[];
     conditionalTriggers?: ConditionalTrigger[];
     accept?: string; // Allowed file types (for images)
@@ -33,6 +35,18 @@ export interface LayoutBlock {
     }[];
 }
 
+export interface FormOptions {
+    useSteps?: boolean;
+    showProgressBar?: boolean;
+    template?: string;
+    buttonLabels?: {
+        next?: string;
+        previous?: string;
+        submit?:string;
+    };
+    saveFileInputs?: boolean;
+}
+
 export interface ParsedSchema {
     formId: string;
     fields: FieldDefinition[];
@@ -40,7 +54,9 @@ export interface ParsedSchema {
     conditionalFields?: {
         [condition: string]: ConditionalTrigger[];
     };
+    formOptions?: FormOptions;
 }
+
 
 export interface ValidationResult {
     valid: boolean;

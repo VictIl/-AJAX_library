@@ -6,8 +6,15 @@
     padding: 5px;
     margin-bottom: 10px;
 }
+form{
+    background: #bca27f;
+    width:80%;
+    margin-left: 10%;
+    box-shadow: #2e2e2e 1px 1px 3px;
+    padding: 20px;
+}
 body{
-    background: #afabb1 ;
+    background: #c6c6c6;
 }
 /* Validation colors */
 .valid {
@@ -96,4 +103,167 @@ section {
 .field-wrapper {
     display: flex;
     flex-direction: column;
+}
+.form-error-banner {
+    display: none;
+    background-color: #ffe6e6;
+    color: #b30000;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border: 1px solid #b30000;
+    border-radius: 4px;
+    font-weight: bold;
+}
+
+.form-error-banner.visible {
+    display: block;
+}
+
+.progress-bar-container {
+    position: relative;
+    margin-bottom: 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.progress-track {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: #ccc;
+    z-index: 0;
+    border-radius: 2px;
+}
+
+.progress-fill {
+    height: 4px;
+    background: purple;
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+    z-index: 1;
+    position: relative;
+}
+
+.progress-step-wrapper {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+}
+
+.progress-step {
+    background: #ccc;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.progress-step.active {
+    background: purple;
+}
+
+.progress-step.completed {
+    background: #ccc;
+    border: 2px solid purple;
+    color: purple;
+}
+
+.progress-label {
+    font-size: 12px;
+    margin-top: 6px;
+    text-align: center;
+}
+.progress-label.active {
+  letter-spacing: 0.03em;
+    font-weight: bold;font-size: 14px;
+
+}
+.progress-label.completed {
+    letter-spacing: 0.03em;
+    color: #272727;
+}
+.help-icon {
+    cursor: help;
+    margin-left: 6px;
+    color: #555;
+    font-weight: bold;
+    font-size: 12px;
+}
+.field-note {
+
+    font-size: 12px;
+   font-style: italic;
+    border: #021022 2px solid;
+    border-radius: 4%;
+    color: #021022;
+    margin-bottom: 4px;
+}
+
+.help-icon {
+    display: inline-block;
+    margin-left: 6px;
+    background: #ccc;
+    color: #000;
+    border-radius: 50%;
+    width: 16px;
+    height: 16px;
+    font-size: 12px;
+    text-align: center;
+    line-height: 16px;
+    cursor: pointer;
+    position: relative;
+}
+select {
+    padding: 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #f9f9f9;
+    font-size: 1rem;
+    appearance: none;
+    background-image: url('data:image/svg+xml;charset=US-ASCII,...');
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 12px;
+}
+
+select:focus {
+    border-color: #007bff;
+    outline: none;
+}
+
+.help-tooltip {
+    display: none;
+    position: absolute;
+    top: 20px;
+    left: 0;
+    background: rgba(249, 249, 249, 0.68);
+    color: #333;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: pre-wrap;
+    z-index: 10;
+    width: max-content;
+    max-width: 200px;
+}
+
+.help-icon:hover .help-tooltip {
+    display: block;
+}
+.field-label{
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    margin-bottom: 10px;
 }

@@ -12,8 +12,55 @@ export function registerValidationRule(ruleName: string, ruleFn: ValidationRuleF
 }
 
 export function getValidationRule(ruleName: string): ValidationRuleFunction | undefined {
-    return validationRulesRegistry[ruleName];
+    return validationRulesRegistry[ruleName] || validationRulesRegistry[ruleName.toLowerCase()];
 }
+
+function parseDate(value: any): Date | null {
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+registerValidationRule("dateBefore", (value, param: string) => {
+    const inputDate = parseDate(value);
+    const maxDate = parseDate(param);
+    const valid = inputDate && maxDate && inputDate < maxDate;
+    return {
+        valid: !!valid,
+        errorMessage: valid ? undefined : `Date must be before ${param}.`
+    };
+});
+
+registerValidationRule("dateAfter", (value, param: string) => {
+    const inputDate = parseDate(value);
+    const minDate = parseDate(param);
+    const valid = inputDate && minDate && inputDate > minDate;
+    return {
+        valid: !!valid,
+        errorMessage: valid ? undefined : `Date must be after ${param}.`
+    };
+});
+
+registerValidationRule("noFuture", (value) => {
+    const inputDate = parseDate(value);
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const valid = inputDate && inputDate <= now;
+    return {
+        valid: !!valid,
+        errorMessage: valid ? undefined : "Date cannot be in the future.",
+    };
+});
+
+registerValidationRule("noPast", (value) => {
+    const inputDate = parseDate(value);
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const valid = inputDate && inputDate >= now;
+    return {
+        valid: !!valid,
+        errorMessage: valid ? undefined : "Date cannot be in the past.",
+    };
+});
 
 registerValidationRule("regex", (value: any, params: { pattern: string }): ValidationResult => {
     if (typeof value !== "string") return { valid: false, errorMessage: "Value must be a string" };

@@ -21,9 +21,11 @@ export class AJAXHandler {
             if (!res.ok) throw new Error(`Status ${res.status}`);
             return await res.json();
         } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            console.error("AJAX POST Error:", err);
-            return { success: false, error: message };
+                const message = err instanceof Error ? err.message : String(err);
+                console.error("AJAX POST Error:", err);
+
+                throw err;  //to show form level error
+            //return { success: false, error: message };
         }
     }
 

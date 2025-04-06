@@ -1,0 +1,27 @@
+.template-minimalistic {
+    font-family: "Arial", sans-serif;
+    background-color: white;
+    padding: 20px;
+    border: 1px solid #ddd;
+}
+
+.template-minimalistic input,
+.template-minimalistic select {
+    border: none;
+    border-bottom: 1px solid #ccc;
+    padding: 6px 8px;
+    background-color: transparent;
+    font-size: 14px;
+}
+
+.template-minimalistic .submit-button {
+    background-color: black;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 2px;
+    border: none;
+}
+
+.template-minimalistic .progress-fill {
+    background-color: black;
+}

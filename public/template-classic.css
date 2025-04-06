@@ -1,0 +1,27 @@
+.template-classic {
+    font-family: "Georgia", serif;
+    background-color: #f8f5f0;
+    padding: 30px;
+    border-radius: 8px;
+}
+
+.template-classic input,
+.template-classic select {
+    background-color: #fffefc;
+    border: 1px solid #b7a77e;
+    padding: 8px 10px;
+    font-size: 14px;
+    border-radius: 4px;
+}
+
+.template-classic .submit-button {
+    background-color: #b7a77e;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+}
+
+.template-classic .progress-fill {
+    background-color: #a0855b;
+}

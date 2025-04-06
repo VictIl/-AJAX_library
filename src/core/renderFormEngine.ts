@@ -1,13 +1,21 @@
 // renderFormEngine.ts
 
-import { FieldDefinition } from "../types";
+import {FieldDefinition, FormOptions} from "../types";
 import {Logger} from "../formProcessing/logger";
 
 export function createFormElement(): HTMLFormElement {
     const formEl = document.createElement("form");
-
     formEl.noValidate = true;
     return formEl;
+}
+
+export function createSubmitButton(options?: FormOptions): HTMLButtonElement {
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.id = "submit-btn";
+    submit.innerText = options?.buttonLabels?.submit || "Submit";
+    submit.className = "submit-button";
+    return submit;
 }
 
 export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
@@ -15,14 +23,41 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     const fieldContainer = document.createElement("div");
     fieldContainer.id = `container-${fieldDef.id}`;
 
+    //new
+    const errorContainer = document.createElement("div");
+    errorContainer.id = `error-${fieldDef.id}`; // ✅ Important!
+    errorContainer.classList.add("error-message");
+    errorContainer.style.color = "red";
+    errorContainer.style.display = "none";
+
+
     switch (fieldDef.type) {
         case "email":
+        case "date":
         case "text":
             fieldEl = document.createElement("input");
             fieldEl.setAttribute("type", fieldDef.type);
             fieldEl.id = fieldDef.id;
             break;
+        case "radio":
+            fieldEl = document.createElement("div");
+            fieldEl.id = fieldDef.id;
+            if (fieldDef.options) {
+                fieldDef.options.forEach(option => {
+                    const radioWrapper = document.createElement("label");
+                    radioWrapper.classList.add("radio-option");
 
+                    const radio = document.createElement("input");
+                    radio.type = "radio";
+                    radio.name = fieldDef.id;
+                    radio.value = option;
+
+                    radioWrapper.appendChild(radio);
+                    radioWrapper.append(option);
+                    fieldEl.appendChild(radioWrapper);
+                });
+            }
+            break;
         case "select":
             fieldEl = document.createElement("select");
             fieldEl.id = fieldDef.id;
@@ -39,7 +74,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             }
             break;
 
-        case "image":
+        case "image": {
             fieldEl = document.createElement("input") as HTMLInputElement;
             fieldEl.setAttribute("type", "file");
             fieldEl.id = fieldDef.id;
@@ -53,50 +88,75 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             previewContainer.id = `preview-${fieldDef.id}`;
             previewContainer.classList.add("image-preview-container");
 
+            // ✅ Restore previews from state (base64 strings)
+            if (fieldDef.value && Array.isArray(fieldDef.value)) {
+                fieldDef.value.forEach((base64: string, index: number) => {
+                    const previewWrapper = document.createElement("div");
+                    previewWrapper.style.position = "relative";
+                    previewWrapper.style.display = "inline-block";
+                    previewWrapper.classList.add("image-preview-container");
+
+                    const preview = document.createElement("img");
+                    preview.src = base64;
+                    preview.classList.add("image-preview");
+
+                    const removeX = document.createElement("button");
+                    removeX.innerText = "X";
+                    removeX.classList.add("image-remove-btn");
+
+                    removeX.addEventListener("click", (e) => {
+                        e.preventDefault();
+                        previewWrapper.remove();
+                        fieldDef.value = fieldDef.value?.filter((_img: string, i: number) => i !== index);
+                    });
+
+                    previewWrapper.appendChild(preview);
+                    previewWrapper.appendChild(removeX);
+                    previewContainer.appendChild(previewWrapper);
+                });
+            }
+
             fieldEl.addEventListener("change", (event) => {
-                previewContainer.innerHTML = ""; // ✅ Clear previous previews
-
+                previewContainer.innerHTML = "";
                 const files = Array.from((event.target as HTMLInputElement).files || []);
-                const dt = new DataTransfer(); // ✅ DataTransfer to modify FileList
+                const dt = new DataTransfer();
+                const base64Images: string[] = [];
 
-                files.forEach((file, index) => {
+                files.forEach((file: File, index: number) => {
                     const reader = new FileReader();
 
                     reader.onload = () => {
-                        // Wrapper for image + remove button
+                        console.log("before base64");
+                        const base64 = reader.result as string;
+                        base64Images.push(base64);
+                        console.log("after base64");
                         const previewWrapper = document.createElement("div");
                         previewWrapper.style.position = "relative";
                         previewWrapper.style.display = "inline-block";
-
+                        previewWrapper.classList.add("image-preview-container");
+                        console.log("created wrapper ");
                         const preview = document.createElement("img");
-                        preview.src = reader.result as string;
+                        preview.src = base64;
                         preview.classList.add("image-preview");
 
                         const removeX = document.createElement("button");
                         removeX.innerText = "X";
+                        removeX.style.display = "inline-block";
                         removeX.classList.add("image-remove-btn");
 
                         removeX.addEventListener("click", (e) => {
                             e.preventDefault();
                             previewWrapper.remove();
-                            fieldContainer.classList.remove("valid", "invalid");
-
-                            const errorContainer = document.querySelector(`#error-${fieldEl.id}`) as HTMLElement;
-                            if (errorContainer) {
-                                errorContainer.innerText = "";
-                                errorContainer.style.display = "none";
-                            }
-
-
                             const newFiles = files.filter((_, i) => i !== index);
-                            newFiles.forEach((file) => dt.items.add(file)); // Rebuild the FileList
-
-                            (fieldEl as HTMLInputElement).files = dt.files; // ✅ Update input field
+                            newFiles.forEach(f => dt.items.add(f));
+                            (fieldEl as HTMLInputElement).files = dt.files;
                         });
 
                         previewWrapper.appendChild(preview);
                         previewWrapper.appendChild(removeX);
                         previewContainer.appendChild(previewWrapper);
+
+                        fieldDef.value = base64Images;
                     };
 
                     reader.readAsDataURL(file);
@@ -106,6 +166,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldContainer.appendChild(fieldEl);
             fieldContainer.appendChild(previewContainer);
             break;
+        }
 
         default:
             Logger.logWarning(`Unrecognized field type '${fieldDef.type}' for field '${fieldDef.id}'`, "renderFormEngine");
@@ -113,8 +174,51 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldEl.setAttribute("type", "text");
             fieldEl.id = fieldDef.id;
     }
+    if (fieldDef.label) {
+        const labelEl = document.createElement("label");
+        labelEl.setAttribute("for", fieldDef.id);
+        labelEl.classList.add("field-label");
+        labelEl.innerText = fieldDef.label;
+        fieldContainer.appendChild(labelEl);
+    }
+
+    if (fieldDef.note && fieldDef.notePosition === "above") {
+        const noteDiv = document.createElement("div");
+        noteDiv.classList.add("field-note");
+        noteDiv.innerText = fieldDef.note;
+        fieldContainer.appendChild(noteDiv);
+    }
+    if (fieldDef.note && fieldDef.notePosition === "help-icon") {
+        // const helpIcon = document.createElement("span");
+        // helpIcon.classList.add("help-icon");
+        // helpIcon.innerText = "?";
+        //
+        // const tooltip = document.createElement("div");
+        // tooltip.classList.add("help-tooltip");
+        // tooltip.innerText = fieldDef.note;
+        //
+        // helpIcon.appendChild(tooltip);
+        // fieldContainer.appendChild(helpIcon);
+        const helpIcon = document.createElement("span");
+        helpIcon.classList.add("help-icon");
+        helpIcon.innerText = "?";
+
+        const tooltip = document.createElement("div");
+        tooltip.classList.add("help-tooltip");
+        tooltip.innerText = fieldDef.note;
+
+        helpIcon.appendChild(tooltip);
+
+        const labelEl = fieldContainer.querySelector("label");
+        if (labelEl) {
+            labelEl.appendChild(helpIcon);
+        } else {
+            fieldContainer.insertBefore(helpIcon, fieldContainer.firstChild);
+        }
+    }
 
     fieldContainer.appendChild(fieldEl);
+    fieldContainer.appendChild(errorContainer);
     return fieldContainer;
     // return fieldEl;
 }

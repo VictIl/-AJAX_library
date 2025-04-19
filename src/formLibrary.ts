@@ -5,6 +5,7 @@ import { DefaultLocalRepository } from "./repositories/defaultLocalRepository";
 import { ParsedSchema } from "./types";
 import { FormGenerator } from "./core/formGeneration/formGenerator";
 import { parseSchema } from "./core/schemaParser/parseSchema";
+import {Logger} from "./formProcessing/logger";
 export interface FormLibraryStatic {
     new(): never;
     init(config?: LibraryConfig): void;
@@ -26,6 +27,14 @@ const FormLibraryImpl = class FormLibrary {
             stateRepository: config.stateRepository ?? new DefaultLocalRepository()
         };
         this._stateManager = new StateManager(this._config.stateRepository!);
+        Logger.configure({
+            loggingEnabled: this._config.loggingEnabled,
+            developerErrorCallback: this._config.developerErrorCallback
+        });
+        if (window.location.protocol !== "https:") {
+            Logger.logWarning("It is strongly recommended to use HTTPS to securely transmit sensitive data (like passwords).", "FormLibrary");
+        }
+
     }
 
     static get config(): LibraryConfig {
@@ -39,7 +48,13 @@ const FormLibraryImpl = class FormLibrary {
     static parseSchema = parseSchema;
 
     static generateForm(schema: ParsedSchema, formData: Record<string, any>) {
-        const generator = new FormGenerator(schema, formData);
+       // const generator = new FormGenerator(schema, formData);
+        const generator = new FormGenerator(schema, formData, {
+            loggingEnabled: this._config.loggingEnabled,
+            developerErrorCallback: this._config.developerErrorCallback,
+            stateManager: this._stateManager
+        });
+
         return generator.generate();
     }
 };

@@ -12,11 +12,11 @@ export default {
     { file: 'dist/library.umd.js', format: 'umd', name: 'FormLibrary', sourcemap: true },
   ],
   plugins: [resolve(), commonjs(), typescript(),  postcss({
-    extract: "styles/library.css",
+    extract:"library.css",
     minimize: false,
   }), terser(), copy({
     targets: [
-      { src: 'public/library.css', dest: 'dist/styles' }
+      { src: 'public/*.css', dest: 'dist/styles' }
     ]
   })],
 };

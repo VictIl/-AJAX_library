@@ -1,9 +1,26 @@
 .template-minimalistic {
     font-family: "Arial", sans-serif;
     background-color: white;
-    padding: 20px;
+    padding: 30px;
     border: 1px solid #ddd;
 }
+.template-minimalistic .field-label {
+    font-size: 12px;
+    margin-bottom: 4px;
+    text-align: left;
+    color: #222;
+}
+
+.template-minimalistic .field-wrapper {
+    margin-bottom: 10px;
+}
+.template-minimalistic .checkbox-input {
+    width: 16px;
+    height: 16px;
+    accent-color: black;
+    margin-right: 8px;
+}
+
 
 .template-minimalistic input,
 .template-minimalistic select {
@@ -12,6 +29,7 @@
     padding: 6px 8px;
     background-color: transparent;
     font-size: 14px;
+    height: 32px;
 }
 
 .template-minimalistic .submit-button {
@@ -19,9 +37,45 @@
     color: white;
     padding: 8px 16px;
     border-radius: 2px;
+    transition: all 0.2s ease-in-out;
     border: none;
 }
+.template-minimalistic .submit-button:hover {
+    letter-spacing: 0.02em;
+}
+.template-minimalistic .progress-step {
+    background: white;
+    border: 2px solid black;
+    color: black;
+}
+.template-minimalistic .progress-step.active {
+    background: black;
+    color: white;
+}
+.template-minimalistic .progress-step.completed {
+    background: #575757;
+    border: 2px solid #454545;
+    color: white;
+}
+.template-minimalistic .progress-label {
+    display: none;
+}
 
-.template-minimalistic .progress-fill {
-    background-color: black;
+.template-minimalistic .progress-connector.completed {
+    background-color: #7e7e7e;
+}
+
+.template-minimalistic .step-nav button {
+
+    background: #333;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 2px;
+}
+.template-minimalistic .step-nav button:hover {
+    background: #1c1c1c;
+}
+.template-minimalistic .progress-connector {
+    top: 62%;
 }

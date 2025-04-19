@@ -84,12 +84,32 @@ registerValidationRule("email", (value: any): ValidationResult => {
     };
 });
 registerValidationRule("required", (value: any): ValidationResult => {
-    const isValid = typeof value === "string" && value.trim().length > 0;
+    const isValid =
+        (typeof value === "string" && value.trim().length > 0) ||
+        (typeof value === "boolean" && value);
+
     return {
         valid: isValid,
         errorMessage: isValid ? undefined : "This field is required.",
     };
 });
+registerValidationRule("strongPassword", (value: any): ValidationResult => {
+    if (typeof value !== "string") return { valid: false, errorMessage: "Password must be a string." };
+
+    const minLength = value.length >= 8;
+    const hasUpper = /[A-Z]/.test(value);
+    const hasLower = /[a-z]/.test(value);
+    const hasNumber = /[0-9]/.test(value);
+
+    const isValid = minLength && hasUpper && hasLower && hasNumber;
+    return {
+        valid: isValid,
+        errorMessage: isValid
+            ? undefined
+            : "Password must be at least 8 characters and contain upper, lower, and a number."
+    };
+});
+
 
 //QUESTIONABLE
 registerValidationRule("fileType", (value: any, params: undefined, field?: FieldDefinition): ValidationResult => {
@@ -111,10 +131,32 @@ registerValidationRule("fileType", (value: any, params: undefined, field?: Field
     };
 });
 
+registerValidationRule("mustBeFromOptions", (value: any, params: undefined, field?: FieldDefinition): ValidationResult => {
+
+    if (!field || field.type !== "autocomplete") {
+        return { valid: true }; // Don't validate if not restricted
+    }
+    // const datalist = document.querySelector(`datalist#list-${field.id}`) as HTMLDataListElement;
+    // const allowed = Array.from(datalist?.options || []).map(opt => opt.value);
+
+    const dropdownEl = document.querySelector(`.custom-dropdown[data-for="${field.id}"]`) as HTMLElement;
+    if (!dropdownEl) return { valid: true }; // fail silently if dropdown is not rendered
+
+    const allowed = Array.from(dropdownEl.querySelectorAll('[data-value]'))
+        .map(el => (el as HTMLElement).dataset.value?.trim())
+        .filter(Boolean);
+
+    const isValid = allowed.includes(value);
+    return {
+        valid: isValid,
+        errorMessage: isValid ? undefined : "Please choose a valid option from the list.",
+    };
+});
 
 registerValidationRule("minLength", (value: any, params: { length: number; message?: string }): ValidationResult => {
-    if (typeof value !== "string") return { valid: false, errorMessage: "Value must be a string" };
+    if (value === undefined || value === null) value = "";
 
+    if (typeof value !== "string") value = String(value);
     const isValid = value.length >= params.length;
     return {
         valid: isValid,

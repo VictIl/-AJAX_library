@@ -44,7 +44,11 @@ export class LayoutRenderer {
 
                 col.fields.forEach((fieldId) => {
                     const container = document.createElement("div");
-                    container.classList.add("field-wrapper");
+                    //container.classList.add("field-wrapper");
+                    const isCheckbox = this.allFieldDefs?.find(def => def.id === fieldId)?.type === "checkbox";
+                    container.classList.add(isCheckbox ? "inline-checkbox-wrapper" : "field-wrapper");
+
+                    container.id = `container-${fieldId}`;
                     colEl.appendChild(container);
                     this.fieldMap.set(fieldId, container);
                 });
@@ -77,7 +81,10 @@ export class LayoutRenderer {
 
                 col.fields.forEach((fieldId) => {
                     const wrapper = document.createElement("div");
-                    wrapper.classList.add("field-wrapper");
+                   // wrapper.classList.add("field-wrapper");
+                    const isCheckbox = this.allFieldDefs?.find(def => def.id === fieldId)?.type === "checkbox";
+                    wrapper.classList.add(isCheckbox ? "inline-checkbox-wrapper" : "field-wrapper");
+                    wrapper.id = `container-${fieldId}`;
                     colEl.appendChild(wrapper);
                     this.fieldMap.set(fieldId, wrapper);
                 });
@@ -107,11 +114,16 @@ export class LayoutRenderer {
                 if (i < index) label.classList.add("completed");
                 else if (i === index) label.classList.add("active");
             });
-
+            const connectors = this.formEl.querySelectorAll(".progress-connector");
+            connectors.forEach((conn, i) => {
+                conn.classList.remove("completed");
+                if (i < index) conn.classList.add("completed");
+            });
             if (this.formOptions?.showProgressBar) {
                 const indicator = this.formEl.querySelector(".progress-fill") as HTMLElement;
                 if (indicator) {
                     const percent = (index / (this.stepWrappers.length - 1)) * 100;
+
                     const fill = this.formEl.querySelector(".progress-fill") as HTMLElement;
                     if (fill) fill.style.width = `${percent}%`;
 
@@ -121,6 +133,7 @@ export class LayoutRenderer {
             if (this.devSubmitBtn) {
                 this.devSubmitBtn.style.display = index === this.stepWrappers.length - 1 ? "inline-block" : "none";
             }
+            this.updateButtons();
         };
 
         if (this.formOptions?.showProgressBar) this.renderProgressBar();
@@ -149,53 +162,67 @@ export class LayoutRenderer {
     }
 
     private renderProgressBar() {
-        const skipProgressMarkers = this.formOptions?.template === "minimalistic";
-
         const wrapper = document.createElement("div");
         wrapper.classList.add("progress-bar-container");
 
-        const track = document.createElement("div");
-        track.classList.add("progress-track");
+        this.layout?.forEach((_, i) => {
+            const stepWrapper = document.createElement("div");
+            stepWrapper.classList.add("progress-step-wrapper");
 
-        const indicator = document.createElement("div");
-        indicator.classList.add("progress-fill");
-        indicator.style.width = "0%";
+            const circle = document.createElement("div");
+            circle.classList.add("progress-step");
+            if (i === this.currentStep) circle.classList.add("active");
+            circle.innerText = (i + 1).toString();
 
-        track.appendChild(indicator);
-        wrapper.appendChild(track);
-        if (!skipProgressMarkers) {
-            this.layout?.forEach((_, i) => {
-                const stepWrapper = document.createElement("div");
-                stepWrapper.classList.add("progress-step-wrapper");
+            const label = document.createElement("div");
+            label.classList.add("progress-label");
+            if (i === this.currentStep) label.classList.add("active");
+            label.innerText = this.layout?.[i].title || `Step ${i + 1}`;
 
-                const circle = document.createElement("div");
-                circle.classList.add("progress-step");
-                if (i === this.currentStep) circle.classList.add("active");
-                circle.innerText = (i + 1).toString();
+            stepWrapper.appendChild(circle);
+            stepWrapper.appendChild(label);
 
+            // Connector bar to next step
+            if (i < (this.layout!.length - 1)) {
+                const connector = document.createElement("div");
+                connector.classList.add("progress-connector");
+                connector.style.width = "100%";
+                stepWrapper.appendChild(connector);
+            }
 
-                const label = document.createElement("div");
-                label.classList.add("progress-label");
-                if (i === this.currentStep) label.classList.add("active");
-                label.innerText = this.layout?.[i].title || `Step ${i + 1}`;
+            wrapper.appendChild(stepWrapper);
 
-                stepWrapper.appendChild(circle);
-                stepWrapper.appendChild(label);
-                wrapper.appendChild(stepWrapper);
+            circle.addEventListener("click", () => {
+                if (i === this.currentStep) return;
 
-                circle.addEventListener("click", () => {
-                    if (i === this.currentStep) return;
+                const currentStepEl = this.stepWrappers[this.currentStep];
+                if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
 
-                    const currentStepEl = this.stepWrappers[this.currentStep];
-                    if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
+                this.currentStep = i;
+                this.showStep(this.currentStep);
 
-                    this.currentStep = i;
-                    this.showStep(this.currentStep);
-                });
             });
-        }
+        });
+
         this.formEl.insertBefore(wrapper, this.formEl.firstChild);
     }
+    private updateButtons = () => {
+        if (!this.formOptions?.useSteps || !this.stepWrappers.length) return;
+
+        const prevBtn = this.formEl.querySelector(".step-nav button:nth-child(1)") as HTMLButtonElement;
+        const nextBtn = this.formEl.querySelector(".step-nav button:nth-child(2)") as HTMLButtonElement;
+
+        if (!prevBtn || !nextBtn) return;
+
+        prevBtn.disabled = this.currentStep === 0;
+        prevBtn.style.display = this.currentStep === 0 ? "none" : "inline-block";
+        nextBtn.style.display = this.currentStep < this.stepWrappers.length - 1 ? "inline-block" : "none";
+
+        if (this.devSubmitBtn) {
+            this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
+        }
+    };
+
 
     private renderStepNavigation() {
         const navContainer = document.createElement("div");
@@ -207,23 +234,23 @@ export class LayoutRenderer {
         const nextBtn = document.createElement("button");
         nextBtn.innerText = this.formOptions?.buttonLabels?.next || "Next";
 
-        const updateButtons = () => {
-            if (!this.formOptions?.useSteps || !this.stepWrappers.length) return;
-
-            prevBtn.disabled = this.currentStep === 0;
-            prevBtn.style.display = this.currentStep === 0 ? "none" : "inline-block";
-            nextBtn.style.display = this.currentStep < this.stepWrappers.length - 1 ? "inline-block" : "none";
-            if (this.devSubmitBtn) {
-                this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
-            }
-        };
+        // const updateButtons = () => {
+        //     if (!this.formOptions?.useSteps || !this.stepWrappers.length) return;
+        //
+        //     prevBtn.disabled = this.currentStep === 0;
+        //     prevBtn.style.display = this.currentStep === 0 ? "none" : "inline-block";
+        //     nextBtn.style.display = this.currentStep < this.stepWrappers.length - 1 ? "inline-block" : "none";
+        //     if (this.devSubmitBtn) {
+        //         this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
+        //     }
+        // };
 
         prevBtn.onclick = (e) => {
             e.preventDefault();
             if (this.currentStep > 0) {
                 this.currentStep--;
                 this.showStep(this.currentStep);
-                updateButtons();
+                this.updateButtons();
             }
         };
 
@@ -237,7 +264,7 @@ export class LayoutRenderer {
                 this.showStep(this.currentStep);
                 prevBtn.disabled = this.currentStep=== 0;
 
-                updateButtons();
+                this.updateButtons();
             }
         };
         if(this.devSubmitBtn){
@@ -255,6 +282,6 @@ export class LayoutRenderer {
         navContainer.appendChild(prevBtn);
         navContainer.appendChild(nextBtn);
         this.formEl.appendChild(navContainer);
-        updateButtons();
+        this.updateButtons();
     }
 }

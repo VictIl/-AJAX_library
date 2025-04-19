@@ -1,55 +1,58 @@
-// conditionalLogicHandler.ts
+import { ParsedSchema, FieldDefinition } from "../types";
 
-import { ParsedSchema, ConditionalTrigger, FieldDefinition } from "../types";
+function showField(fieldId: string): void {
+    const fieldEl = document.getElementById(`container-${fieldId}`);
+    if (!fieldEl) {
+        if (!document.body.contains(document.getElementById("submit-btn"))) return;
+        console.warn(`Cannot show '${fieldId}': Element not found in DOM`);
+        return;
+    }
+    if (fieldEl.style.display !== "none") return;
+    fieldEl.style.display = "block";
+}
+
+function hideField(fieldId: string): void {
+    const fieldEl = document.getElementById(`container-${fieldId}`);
+
+    if (!fieldEl) {
+        if (!document.body.contains(document.getElementById("submit-btn"))) return;
+        console.warn(`Cannot hide '${fieldId}': Element not found in DOM`);
+        return;
+    }
+    if (fieldEl.style.display == "none") return;
+    fieldEl.style.display = "none";
+}
+
 
 export function evaluateConditions(
     parsedSchema: ParsedSchema,
     currentFormData: Record<string, any>
 ): ParsedSchema {
-    //console.log("Evaluating conditions with form data:", currentFormData);
-
     const updatedFields: FieldDefinition[] = parsedSchema.fields.map(field => {
-        if (!field.conditionalTriggers) {
-            return field; // No conditions
-        }
 
-        let isVisible = true;
+        if (!field.triggers || field.triggers.length === 0) return field;
 
-        field.conditionalTriggers.forEach(trigger => {
-            const currentValue = currentFormData[trigger.fieldId];
-            //console.log(`Checking condition: If ${trigger.fieldId} == ${trigger.value}, show/hide ${field.id}`);
+        const currentValue = currentFormData[field.id];
+        let anyMatch = false;
 
-            if (currentValue === trigger.value) {
-                console.log(`Condition met! Showing '${field.id}'`);
-                trigger.showFields?.forEach(fId => showField(fId));
-                trigger.hideFields?.forEach(fId => hideField(fId));
+        field.triggers.forEach(trigger => {
+            const expectedValues = Array.isArray(trigger.value)
+                ? trigger.value
+                : [trigger.value];
+
+            const match = expectedValues.includes(currentValue);
+            if (match) {
+                anyMatch = true;
+                trigger.showFields?.forEach(showField);
+                trigger.hideFields?.forEach(hideField);
             } else {
-                console.log(`Condition not met. Hiding '${field.id}'`);
-                isVisible = false;
+                trigger.showFields?.forEach(hideField);
+                trigger.hideFields?.forEach(showField);
             }
         });
 
-        return { ...field, isVisible };
+        return field;
     });
 
-    return {     ...parsedSchema,fields: updatedFields };
-}
-
-function showField(fieldId: string): void {
-    console.log(`Attempting to show field: ${fieldId}`);
-    const fieldEl = document.getElementById(`container-${fieldId}`);
-    if (!fieldEl) {
-        console.warn(`Cannot show '${fieldId}': Element not found in DOM`);
-        return;
-    }
-    if (fieldEl) {
-        fieldEl.style.display = "block";
-    }
-}
-
-function hideField(fieldId: string): void {
-    const fieldEl = document.getElementById(`container-${fieldId}`);
-    if (fieldEl) {
-        fieldEl.style.display = "none";
-    }
+    return { ...parsedSchema, fields: updatedFields };
 }

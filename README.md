@@ -28,3 +28,6 @@ Every section in layout will be treated as a separate step.
 ### Templates
  Template can be specified as option in layout.
  Chosen from following list:
+ 
+### Rules and recommendations
+always provide formId if you want to take control of submit button that is created within the library

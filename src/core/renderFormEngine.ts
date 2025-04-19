@@ -9,10 +9,11 @@ export function createFormElement(): HTMLFormElement {
     return formEl;
 }
 
-export function createSubmitButton(options?: FormOptions): HTMLButtonElement {
+export function createSubmitButton(options?: FormOptions, formId?: string): HTMLButtonElement {
     const submit = document.createElement("button");
     submit.type = "submit";
-    submit.id = "submit-btn";
+    //submit.id = "submit-btn";
+    submit.id = formId ? `submit-btn-${formId}` : "submit-btn";
     submit.innerText = options?.buttonLabels?.submit || "Submit";
     submit.className = "submit-button";
     return submit;
@@ -22,6 +23,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     let fieldEl: HTMLElement;
     const fieldContainer = document.createElement("div");
     fieldContainer.id = `container-${fieldDef.id}`;
+
 
     //new
     const errorContainer = document.createElement("div");
@@ -39,25 +41,96 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldEl.setAttribute("type", fieldDef.type);
             fieldEl.id = fieldDef.id;
             break;
+        case "checkbox":
+            fieldEl = document.createElement("input");
+            fieldEl.setAttribute("type", fieldDef.type);
+            fieldEl.id = fieldDef.id;
+            fieldEl.classList.add("checkbox-input");
+            break;
+        case "autocomplete":
+            fieldEl = document.createElement("input");
+            fieldEl.id = fieldDef.id;
+            fieldEl.setAttribute("type", "text");
+            fieldEl.classList.add("autocomplete-input");
+            break;
+        case "password":
+            const passwordWrapper = document.createElement("div");
+            passwordWrapper.className = "password-wrapper";
+
+            const passwordInput = document.createElement("input");
+            passwordInput.type = "password";
+            passwordInput.id = fieldDef.id;
+
+            const toggle = document.createElement("span");
+            toggle.className = "eye-toggle";
+            toggle.innerHTML = `
+            <svg class="eye-icon eye-visible" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+                <circle cx="12" cy="12" r="3"/>
+            </svg> 
+            <svg class="eye-icon eye-hidden"  xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                 fill="none" stroke="currentColor" stroke-width="4"  stroke-linecap="round" stroke-linejoin="round"> 
+              <circle cx="12" cy="12" r="3"/> 
+               <path d="
+                M1,12 
+                C1,12 6,4 12,4 
+                S23,12 23,12 
+                S18,20 12,20 
+                S1,12 1,12 
+                Z" />
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+
+        `;
+
+            toggle.addEventListener("click", () => {
+                const isHidden = passwordInput.getAttribute("type") === "password";
+                passwordInput.type = passwordInput.type === "password" ? "text" : "password";
+                toggle.classList.toggle("showing", isHidden);
+            });
+
+            passwordWrapper.appendChild(passwordInput);
+            passwordWrapper.appendChild(toggle);
+
+            fieldEl = passwordWrapper;
+            break;
+
         case "radio":
             fieldEl = document.createElement("div");
             fieldEl.id = fieldDef.id;
-            if (fieldDef.options) {
+            fieldEl.classList.add("radio-wrapper");
+
+            if (fieldDef.options && fieldDef.options.length > 0) {
                 fieldDef.options.forEach(option => {
+                    const sanitizedOption = String(option).trim(); // ✅ sanitize explicitly here!
+
                     const radioWrapper = document.createElement("label");
                     radioWrapper.classList.add("radio-option");
 
                     const radio = document.createElement("input");
                     radio.type = "radio";
                     radio.name = fieldDef.id;
-                    radio.value = option;
+                    radio.value = sanitizedOption;
+                    radio.id = `${fieldDef.id}-${sanitizedOption}`;
 
                     radioWrapper.appendChild(radio);
-                    radioWrapper.append(option);
+                    radioWrapper.appendChild(document.createTextNode(sanitizedOption));
+
                     fieldEl.appendChild(radioWrapper);
                 });
+            }else if(fieldDef.dataEndpoint){
+                const placeholder = document.createElement("input");
+                placeholder.type = "radio";
+                placeholder.name = fieldDef.id;
+                placeholder.style.display = "none"; // invisible dummy
+                fieldEl.appendChild(placeholder);
+
+                //Logger.logInfo("Radio field '${fieldDef.id}' has no static options. Waiting for AJAX., "renderFormEngine");
+            } else {
+                Logger.logWarning("Radio field has no options.");
             }
             break;
+
         case "select":
             fieldEl = document.createElement("select");
             fieldEl.id = fieldDef.id;
@@ -174,12 +247,24 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldEl.setAttribute("type", "text");
             fieldEl.id = fieldDef.id;
     }
+
     if (fieldDef.label) {
+
         const labelEl = document.createElement("label");
-        labelEl.setAttribute("for", fieldDef.id);
+        //labelEl.setAttribute("for", fieldDef.id);
         labelEl.classList.add("field-label");
         labelEl.innerText = fieldDef.label;
-        fieldContainer.appendChild(labelEl);
+
+        const needsFor = !["radio", "image"].includes(fieldDef.type);
+        if (needsFor) {
+            labelEl.setAttribute("for", fieldDef.id);
+        }
+        if (fieldDef.type === "checkbox") {
+            fieldContainer.appendChild(fieldEl);
+            fieldContainer.appendChild(labelEl);
+        } else {
+            fieldContainer.appendChild(labelEl);  // label first
+        }
     }
 
     if (fieldDef.note && fieldDef.notePosition === "above") {
@@ -189,16 +274,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
         fieldContainer.appendChild(noteDiv);
     }
     if (fieldDef.note && fieldDef.notePosition === "help-icon") {
-        // const helpIcon = document.createElement("span");
-        // helpIcon.classList.add("help-icon");
-        // helpIcon.innerText = "?";
-        //
-        // const tooltip = document.createElement("div");
-        // tooltip.classList.add("help-tooltip");
-        // tooltip.innerText = fieldDef.note;
-        //
-        // helpIcon.appendChild(tooltip);
-        // fieldContainer.appendChild(helpIcon);
+
         const helpIcon = document.createElement("span");
         helpIcon.classList.add("help-icon");
         helpIcon.innerText = "?";
@@ -217,8 +293,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
         }
     }
 
-    fieldContainer.appendChild(fieldEl);
+    if (fieldDef.type != "checkbox") fieldContainer.appendChild(fieldEl);
     fieldContainer.appendChild(errorContainer);
     return fieldContainer;
-    // return fieldEl;
 }

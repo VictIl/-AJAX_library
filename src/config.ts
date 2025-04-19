@@ -6,3 +6,7 @@ export interface LibraryConfig {
   developerErrorCallback?: (error: Error) => void;
   stateRepository?: StateRepository;
 }
+export interface LoggerConfig {
+  loggingEnabled?: boolean;
+  developerErrorCallback?: (error: Error) => void;
+}

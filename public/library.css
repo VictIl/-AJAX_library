@@ -42,6 +42,7 @@ body{
 
 /* Field container */
 .field-container {
+
     display: flex;
     flex-direction: column;
     margin-bottom: 1rem;
@@ -118,58 +119,40 @@ section {
 .form-error-banner.visible {
     display: block;
 }
-
 .progress-bar-container {
-    position: relative;
-    margin-bottom: 30px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    align-items: flex-start;
-}
-
-.progress-track {
-    position: absolute;
-    top: 12px;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: #ccc;
-    z-index: 0;
-    border-radius: 2px;
-}
-
-.progress-fill {
-    height: 4px;
-    background: purple;
-    border-radius: 2px;
-    width: 0%;
-    transition: width 0.3s ease;
-    z-index: 1;
+    margin-bottom: 30px;
     position: relative;
 }
 
 .progress-step-wrapper {
-    position: relative;
-    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
+    position: relative;
+    z-index: 2;
     flex: 1;
+    padding-top: 18px;
 }
 
 .progress-step {
-    background: #ccc;
     width: 24px;
     height: 24px;
     border-radius: 50%;
+    background: #ccc;
     color: white;
     display: flex;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
     font-size: 14px;
+    z-index: 2;
+    position: relative;
+}
+.progress-step:hover{
     cursor: pointer;
 }
-
 .progress-step.active {
     background: purple;
 }
@@ -186,14 +169,29 @@ section {
     text-align: center;
 }
 .progress-label.active {
-  letter-spacing: 0.03em;
-    font-weight: bold;font-size: 14px;
-
+    font-weight: bold;
+    font-size: 14px;
 }
 .progress-label.completed {
-    letter-spacing: 0.03em;
     color: #272727;
 }
+
+.progress-connector {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    height: 4px;
+    background: #ccc;
+    transform: translateX(0%) translateY(-50%);
+    z-index: 1;
+    pointer-events: none;
+    border-radius: 2px;
+}
+
+.progress-connector.completed {
+    background: purple;
+}
+
 .help-icon {
     cursor: help;
     margin-left: 6px;
@@ -266,4 +264,92 @@ select:focus {
     font-size: 13px;
     letter-spacing: 0.02em;
     margin-bottom: 10px;
+}
+.checkbox-input {
+    vertical-align: middle;
+    margin-right: 8px;
+    width: 16px;
+}
+.inline-checkbox-wrapper{
+    display: flex;
+    flex-direction: row;
+}
+.step-nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+    margin-top: 20px;
+}
+.step-nav button, .submit-button {
+    cursor: pointer;
+    transition: background-color 0.2s ease-in-out;
+}
+.custom-dropdown {
+    background-color: white;
+    border: 1px solid #ccc;
+    z-index: 9999;
+    max-height: 90px;
+    overflow-y: auto;
+    border-radius: 4px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    display: none;
+}
+
+.dropdown-option {
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.dropdown-option:hover {
+    background-color: #f0f0f0;
+}
+
+.no-match {
+    color: #999;
+    cursor: default;
+}
+.password-wrapper {
+    display: flex;
+    align-items: center;
+    position: relative;
+}
+
+.password-wrapper input {
+    flex: 1;
+    padding-right: 30px;
+}
+
+.eye-toggle {
+    position: absolute;
+    right: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    height: 100%;
+}
+
+.eye-icon {
+    width: 20px;
+    height: 20px;
+    stroke: #444;
+    fill: none;
+    stroke-width: 2;
+    display: none;
+    transition: opacity 0.2s ease;
+}
+.eye-icon:hover {
+    color: black;
+}
+
+.eye-toggle .eye-visible {
+    display: inline-block;
+}
+
+.eye-toggle.showing .eye-visible {
+    display: none;
+}
+
+.eye-toggle.showing .eye-hidden {
+    display: inline-block;
 }

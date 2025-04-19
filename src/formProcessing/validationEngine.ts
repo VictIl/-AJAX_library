@@ -10,7 +10,19 @@ export function validateField(
     field: FieldDefinition,
     errorHandler?: ErrorHandler
 ): ValidationResult {
+    const container = document.getElementById(`container-${field.id}`);
+    if (container && container.style.display === "none") {
+        return { valid: true };
+    }
     field.value = typeof field.value === "string" ? sanitizeInput(field.value) : field.value;
+    if (field.type === "checkbox") {
+        const checkboxEl = document.getElementById(field.id) as HTMLInputElement;
+        field.value = checkboxEl?.checked || false;
+    }else if (field.type === "radio") {
+        const checked = document.querySelector(`input[type="radio"][name="${field.id}"]:checked`) as HTMLInputElement;
+        field.value = checked?.value || "";
+        console.log(`🔍 Validating radio '${field.id}':`, field.value);
+    }
 
     const errors: string[] = [];
 
@@ -25,7 +37,6 @@ export function validateField(
                 errorHandler?.logDevError(new Error(message));
                 return;
             }
-
             const validationResult = ruleFn(field.value, rule.value, field);
 
             if (!validationResult.valid) {

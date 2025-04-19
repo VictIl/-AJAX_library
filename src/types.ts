@@ -4,12 +4,13 @@ export interface ValidationRule {
     rule: string;
     value?: any;
 }
-
-export interface ConditionalTrigger {
-    fieldId: string;
-    value: any;
+export interface FieldTrigger {
+    value: any | any[];
     showFields?: string[];
     hideFields?: string[];
+    // future extensions:
+    // disableFields?: string[];
+    // enableFields?: string[];
 }
 
 export interface FieldDefinition {
@@ -17,13 +18,15 @@ export interface FieldDefinition {
     id: string;
     label?: string;
     type: string;
+    accept?: string; // Allowed file types (for images)
     options?: string[];
     value?: any;
     note?: string;
     notePosition?: "above" | "help-icon";
     validations?: ValidationRule[];
-    conditionalTriggers?: ConditionalTrigger[];
-    accept?: string; // Allowed file types (for images)
+    triggers?: FieldTrigger[]; //'value->fields that should be shown/hidden' correspondence
+    dependsOn?: string;
+    dataEndpoint?: string;
     asyncValidationEndpoint?: string;
 }
 
@@ -51,12 +54,8 @@ export interface ParsedSchema {
     formId: string;
     fields: FieldDefinition[];
     layout?: LayoutBlock[];
-    conditionalFields?: {
-        [condition: string]: ConditionalTrigger[];
-    };
     formOptions?: FormOptions;
 }
-
 
 export interface ValidationResult {
     valid: boolean;

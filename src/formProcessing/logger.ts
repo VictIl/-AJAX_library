@@ -1,35 +1,46 @@
-import { FormLibrary } from "../formLibrary";
-export class Logger {
+import type { LoggerConfig } from "../config";
 
+export class Logger {
+    private static _config: LoggerConfig = {};
+
+    static configure(config: LoggerConfig) {
+        Logger._config = config;
+    }
     static logInfo(message: string, context?: string): void {
-        if (!FormLibrary.config.loggingEnabled) return;
+        if (!Logger._config.loggingEnabled) return;
         const logMessage = `[INFO] ${context ? `[${context}] ` : ""}${message}`;
         console.info(logMessage);
         Logger.storeLog(logMessage);
     }
 
     static logWarning(message: string, context?: string): void {
-        if (!FormLibrary.config.loggingEnabled) return;
+        if (!Logger._config.loggingEnabled) return;
         const logMessage = `[WARNING] ${context ? `[${context}] ` : ""}${message}`;
         console.warn(logMessage);
         Logger.storeLog(logMessage);
+
+        Logger.callDevCallback( new Error(logMessage));
     }
 
     static logError(message: string, context?: string, error?: any): void {
-        if (!FormLibrary.config.loggingEnabled) return;
+        if (!Logger._config.loggingEnabled) return;
         const logMessage = `[ERROR] ${context ? `[${context}] ` : ""}${message}`;
         console.error(logMessage);
         if (error) console.error(error);
         Logger.storeLog(logMessage);
 
-        const callback = FormLibrary.config.developerErrorCallback;
-        if (callback && error instanceof Error) {
-            callback(error);
+        const toSend = error instanceof Error ? error : new Error(logMessage);
+        Logger.callDevCallback(toSend);
+    }
+    private static callDevCallback(err: Error) {
+
+        const callback = Logger._config.developerErrorCallback;
+        if (callback && typeof callback === "function") {
+            callback(err);
         }
     }
-
     static sendToServer(level: string, message: string, context?: string) {
-        if (!FormLibrary.config.loggingEnabled)  return;
+        if (!Logger._config.loggingEnabled) return;
         if (typeof window !== "undefined") {
             fetch("/api/logs", {
                 method: "POST",
@@ -40,7 +51,7 @@ export class Logger {
     }
 
     static storeLog(message: string) {
-        if (!FormLibrary.config.loggingEnabled)  return;
+        if (!Logger._config.loggingEnabled) return;
 
         if (typeof window === "undefined") {
 

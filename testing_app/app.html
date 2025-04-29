@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Dynamic Form Integration Test</title>
+    <link rel="stylesheet" href="../dist/styles/library.css" />
+    <link rel="stylesheet" href="../dist/styles/minimalistic.css" />
+    <script type="module">
+        import { mountForm, FormLibrary } from '../dist/library.esm.js';
+
+        const formSchemaJSON = {
+            "formId": "tourBookingForm",
+            "formOptions": {
+                "useSteps": true,
+                "showProgressBar": true,
+                "template": "minimalistic",
+                "saveFileInputs": true,
+                "buttonLabels": {
+                    "next": "Continue",
+                    "previous": "Back",
+                    "submit": "Confirm"
+                },
+                "submitUrl": "/api/submitForm"
+            },
+            "layout": [
+                { "type": "section", "title": "Personal Info", "columns": [{ "fields": ["firstName", "lastName", "userPassword"] }, { "fields": ["deliveryPoint", "phoneNumber"] }] },
+                { "type": "section", "title": "Selects", "columns": [{ "fields": ["birthday", "bio", "ajaxSelect", "country", "city"] }] },
+                { "type": "section", "title": "Radios", "columns": [{ "fields": ["gender", "note", "basicRadio", "ajaxRadio", "dependentRadio"] }] },
+                { "type": "section", "title": "Photos", "columns": [{ "fields": ["profilePicture", "photos", "agreeToTerms"] }] }
+            ],
+            "fields": [
+                { "id": "firstName", "type": "text", "label": "First Name", "validations": [{ "rule": "required" }] },
+                { "id": "lastName", "type": "text", "label": "Last Name" },
+                { "id": "userPassword", "type": "password", "label": "Password", "validations": [{ "rule": "strongPassword" }] },
+                { "id": "deliveryPoint", "type": "autocomplete", "label": "Pickup Point", "validations": [{ "rule": "mustBeFromOptions" }], "dataEndpoint": "/api/pickups?query={{value}}" },
+                { "id": "bio", "type": "textarea", "label": "Short Bio", "validations": [{ "rule": "maxLength", "value": { "length": 280 } }] },
+                { "id": "note", "type": "text", "label": "Note", "validations": [{ "rule": "minLength", "value": { "length": 3 } }, { "rule": "mustBeCool" }] },
+                { "id": "birthday", "type": "date", "label": "Birthday", "note": "noenote", "notePosition": "help-icon", "validations": [{ "rule": "noPast" }] },
+                { "id": "ajaxSelect", "type": "select", "label": "AJAX Fruit", "dataEndpoint": "/api/fruits" },
+                { "id": "phoneNumber", "type": "phone", "label": "Phone Number", "validations": [{ "rule": "required" }, { "rule": "phoneNumber" }] },
+                { "id": "country", "type": "select", "label": "Country", "options": ["USA", "Germany", "Japan"] },
+                { "id": "city", "type": "select", "label": "City", "dependsOn": "country", "dataEndpoint": "/api/cities?country={{value}}" },
+                { "id": "gender", "type": "select", "label": "Gender", "options": ["Male", "Female", "Other"], "validations": [{ "rule": "required" }], "triggers": [{ "value": "Other", "showFields": ["note"] }], "note": "Please select your gender", "notePosition": "help-icon" },
+                { "id": "basicRadio", "type": "radio", "label": "Basic Radio", "options": ["a", "b"] },
+                { "id": "ajaxRadio", "type": "radio", "label": "AJAX Radio", "validations": [{ "rule": "required" }], "dataEndpoint": "/api/fruits" },
+                { "id": "dependentRadio", "type": "radio", "label": "Dependent Radio", "dependsOn": "country", "dataEndpoint": "/api/fruits?country={{value}}" },
+                { "id": "profilePicture", "type": "image", "accept": "image/png, image/jpeg" },
+                { "id": "photos", "type": "image", "label": "Photos", "accept": "image/*", "options": ["multiple"], "note": "photoplease", "notePosition": "help-icon" },
+                { "id": "agreeToTerms", "type": "checkbox", "label": "I agree to the terms", "validations": [{ "rule": "required" }] }
+            ]
+        };
+
+        FormLibrary.init({
+            loggingEnabled: true,
+            developerErrorCallback: (err) => console.warn("Dev caught:", err.message),
+            forwardWarningsAsErrors: false
+        });
+
+        // Mock API responses
+        const originalFetch = window.fetch;
+        window.fetch = async (input, init) => {
+            let url = typeof input === "string" ? input : input.url;
+
+            if (url.startsWith("/api/cities")) {
+                const country = new URLSearchParams(url.split("?")[1]).get("country");
+                const cities = { USA: ["New York", "Los Angeles", "Chicago"], Germany: ["Berlin", "Munich", "Hamburg"], Japan: ["Tokyo", "Osaka", "Kyoto"] };
+                await new Promise(res => setTimeout(res, 300));
+                return new Response(JSON.stringify(cities[country] || []), { headers: { "Content-Type": "application/json" } });
+            }
+
+            if (url.startsWith("/api/fruits")) {
+                await new Promise(res => setTimeout(res, 300));
+                return new Response(JSON.stringify(["Apple", "Banana", "Cherry"]), { headers: { "Content-Type": "application/json" } });
+            }
+
+            if (url.startsWith("/api/pickups")) {
+                const query = new URLSearchParams(url.split("?")[1]).get("query")?.toLowerCase() || "";
+                const pickups = ["Post Office", "Central Hub", "North Point", "East Depot", "Pickup Plaza"];
+                const filtered = pickups.filter(p => p.toLowerCase().includes(query));
+                await new Promise(res => setTimeout(res, 300));
+                return new Response(JSON.stringify(filtered), { headers: { "Content-Type": "application/json" } });
+            }
+
+            return originalFetch(input, init);
+        };
+
+        document.addEventListener("DOMContentLoaded", () => {
+            mountForm("form-container", formSchemaJSON,);
+        });
+    </script>
+</head>
+<body>
+<h1>Tour Booking Demo Form</h1>
+<div id="form-container"></div>
+</body>
+</html>

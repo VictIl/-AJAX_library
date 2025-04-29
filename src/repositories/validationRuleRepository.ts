@@ -2,14 +2,16 @@
 
 import {FieldDefinition, ValidationResult} from "../types";
 
-type ValidationRuleFunction = (value: any, params?: any, field?: FieldDefinition) => ValidationResult;
+export type ValidationRuleFunction = (value: any, params?: any, field?: FieldDefinition) => ValidationResult;
 
 
 const validationRulesRegistry: { [ruleName: string]: ValidationRuleFunction } = {};
 
 export function registerValidationRule(ruleName: string, ruleFn: ValidationRuleFunction): void {
-    validationRulesRegistry[ruleName] = ruleFn;
+    if (!validationRulesRegistry[ruleName]) validationRulesRegistry[ruleName] = ruleFn;
+
 }
+
 
 export function getValidationRule(ruleName: string): ValidationRuleFunction | undefined {
     return validationRulesRegistry[ruleName] || validationRulesRegistry[ruleName.toLowerCase()];
@@ -152,7 +154,14 @@ registerValidationRule("mustBeFromOptions", (value: any, params: undefined, fiel
         errorMessage: isValid ? undefined : "Please choose a valid option from the list.",
     };
 });
-
+registerValidationRule("phoneNumber", (value: any): ValidationResult => {
+    const cleaned = String(value).replace(/\D/g, "");
+    const isValid = cleaned.length >= 10 && cleaned.length <= 15;
+    return {
+        valid: isValid,
+        errorMessage: isValid ? undefined : "Please enter a valid phone number.",
+    };
+});
 registerValidationRule("minLength", (value: any, params: { length: number; message?: string }): ValidationResult => {
     if (value === undefined || value === null) value = "";
 
@@ -163,6 +172,18 @@ registerValidationRule("minLength", (value: any, params: { length: number; messa
         errorMessage: isValid ? undefined : params.message || `Must be at least ${params.length} characters long.`,
     };
 });
+registerValidationRule("maxLength", (value: any, params: { length: number, message?: string }): ValidationResult => {
+    if (typeof value !== "string") value = String(value);
+    const isValid = value.length <= params.length;
+
+    return {
+        valid: isValid,
+        errorMessage: isValid
+            ? undefined
+            : params.message || `Must be ${params.length} characters or fewer.`,
+    };
+});
+
 
 export function modifyValidationRule(ruleName: string, newRuleFn: ValidationRuleFunction): boolean {
     if (validationRulesRegistry[ruleName]) {

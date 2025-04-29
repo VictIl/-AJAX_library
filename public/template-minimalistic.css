@@ -79,3 +79,9 @@
 .template-minimalistic .progress-connector {
     top: 62%;
 }
+input,
+textarea,
+select {
+    color: inherit;
+    background-color: #fff;
+}

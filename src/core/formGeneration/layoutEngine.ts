@@ -1,14 +1,25 @@
 import { FieldDefinition, FormOptions, LayoutBlock } from "../../types";
 import { validateFieldsInStep } from "../../formProcessing/validationEngine";
 import { ErrorHandler } from "../../formProcessing/errorHandler";
-
+import {Logger} from "../../formProcessing/logger";
+/**
+ * Responsible for rendering the form layout either as a flat structure or in multiple steps (wizard-style),
+ * depending on `formOptions.useSteps`. It also manages progress bar, step navigation,
+ * and step-based validation before moving forward.
+ */
 export class LayoutRenderer {
     private stepWrappers: HTMLElement[] = [];
     private currentStep = 0;
     private fieldMap = new Map<string, HTMLElement>();
     private devSubmitBtn: HTMLButtonElement | null = null;
     private showStep: (index: number) => void = () => {};
-
+    /**
+     * @param layout The layout structure describing sections, columns, and field placements.
+     * @param formEl The root HTML form element where the layout should be rendered.
+     * @param formOptions Optional form-level settings (e.g., useSteps, progress bar, button labels).
+     * @param allFieldDefs Optional full list of field definitions, used to determine type (e.g., checkbox).
+     * @param errorHandler Optional error handler for field-level and step-level validation feedback.
+     */
     constructor(
         private layout: LayoutBlock[] | undefined,
         private formEl: HTMLElement,
@@ -16,13 +27,20 @@ export class LayoutRenderer {
         private allFieldDefs?: FieldDefinition[],
         private errorHandler?: ErrorHandler
     ) {}
-
+    /**
+     * Determines layout mode and calls either flat or step rendering.
+     * @returns A map from field IDs to their rendered wrapper elements.
+     */
     public render(): Map<string, HTMLElement> {
         return this.formOptions?.useSteps
             ? this.renderStepLayout()
             : this.renderFlatLayout();
     }
-
+    /**
+     * Renders the form layout in a flat structure (no steps).
+     * Fields are arranged into sections, rows, and columns.
+     * @returns A map of field IDs to their DOM containers.
+     */
     private renderFlatLayout(): Map<string, HTMLElement> {
         if (!this.layout) return this.fieldMap;
 
@@ -62,10 +80,13 @@ export class LayoutRenderer {
 
         return this.fieldMap;
     }
-
+    /**
+     * Renders the form layout as multiple steps.
+     * Includes navigation controls, validation on step transitions, and optional progress bar.
+     * @returns A map of field IDs to their DOM containers.
+     */
     private renderStepLayout(): Map<string, HTMLElement> {
         if (!this.layout) return this.fieldMap;
-
         this.layout.forEach((stepBlock, index) => {
             const stepEl = document.createElement("section");
             stepEl.classList.add("form-step");
@@ -78,7 +99,6 @@ export class LayoutRenderer {
             stepBlock.columns.forEach((col) => {
                 const colEl = document.createElement("div");
                 colEl.classList.add("layout-column");
-
                 col.fields.forEach((fieldId) => {
                     const wrapper = document.createElement("div");
                    // wrapper.classList.add("field-wrapper");
@@ -88,7 +108,6 @@ export class LayoutRenderer {
                     colEl.appendChild(wrapper);
                     this.fieldMap.set(fieldId, wrapper);
                 });
-
                 row.appendChild(colEl);
             });
 
@@ -144,23 +163,23 @@ export class LayoutRenderer {
             if (this.devSubmitBtn) {
                 this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
 
-                this.devSubmitBtn.onclick = (e) => {
-                    e.preventDefault();
-                    if (this.currentStep !== this.stepWrappers.length - 1) return;
-
-                    const currentStepEl = this.stepWrappers[this.currentStep];
-                    if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
-
-                    this.formEl.dispatchEvent(new Event("submit"));
-                };
+                // this.devSubmitBtn.onclick = (e) => {
+                //     e.preventDefault();
+                //     console.log("IN LAYOUT GENERATOR");
+                //     if (this.currentStep !== this.stepWrappers.length - 1) return;
+                //
+                //     const currentStepEl = this.stepWrappers[this.currentStep];
+                //     if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
+                //
+                //     this.formEl.dispatchEvent(new Event("submit"));
+                // };
             } else {
-                console.warn("⚠️ Submit button not found in form");
+                Logger.logWarning("Submit button not found in form");
             }
         }, 0);
 
         return this.fieldMap;
     }
-
     private renderProgressBar() {
         const wrapper = document.createElement("div");
         wrapper.classList.add("progress-bar-container");
@@ -192,11 +211,12 @@ export class LayoutRenderer {
 
             wrapper.appendChild(stepWrapper);
 
-            circle.addEventListener("click", () => {
+            circle.addEventListener("click", async () => {
                 if (i === this.currentStep) return;
 
                 const currentStepEl = this.stepWrappers[this.currentStep];
-                if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
+                const isValid = await validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!);
+                if (!isValid) return;
 
                 this.currentStep = i;
                 this.showStep(this.currentStep);
@@ -206,6 +226,10 @@ export class LayoutRenderer {
 
         this.formEl.insertBefore(wrapper, this.formEl.firstChild);
     }
+    /**
+     * Updates visibility and state of navigation and submit buttons
+     * based on the current active step.
+     */
     private updateButtons = () => {
         if (!this.formOptions?.useSteps || !this.stepWrappers.length) return;
 
@@ -222,8 +246,11 @@ export class LayoutRenderer {
             this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
         }
     };
-
-
+    /**
+     * Creates "Previous" and "Next" step navigation buttons.
+     * Handles validation before proceeding to the next step.
+     * Automatically hides or disables buttons based on current position.
+     */
     private renderStepNavigation() {
         const navContainer = document.createElement("div");
         navContainer.classList.add("step-nav");
@@ -234,17 +261,6 @@ export class LayoutRenderer {
         const nextBtn = document.createElement("button");
         nextBtn.innerText = this.formOptions?.buttonLabels?.next || "Next";
 
-        // const updateButtons = () => {
-        //     if (!this.formOptions?.useSteps || !this.stepWrappers.length) return;
-        //
-        //     prevBtn.disabled = this.currentStep === 0;
-        //     prevBtn.style.display = this.currentStep === 0 ? "none" : "inline-block";
-        //     nextBtn.style.display = this.currentStep < this.stepWrappers.length - 1 ? "inline-block" : "none";
-        //     if (this.devSubmitBtn) {
-        //         this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
-        //     }
-        // };
-
         prevBtn.onclick = (e) => {
             e.preventDefault();
             if (this.currentStep > 0) {
@@ -253,35 +269,56 @@ export class LayoutRenderer {
                 this.updateButtons();
             }
         };
-
-        nextBtn.onclick = (e) => {
+        nextBtn.onclick = async (e) => {
             e.preventDefault();
             const stepEl = this.stepWrappers[this.currentStep];
-            if (!validateFieldsInStep(stepEl, this.allFieldDefs!, this.errorHandler!)) return;
+            const isValid = await validateFieldsInStep(stepEl, this.allFieldDefs!, this.errorHandler!);
+
+            if (!isValid) return;
 
             if (this.currentStep < this.stepWrappers.length - 1) {
                 this.currentStep++;
                 this.showStep(this.currentStep);
-                prevBtn.disabled = this.currentStep=== 0;
+                prevBtn.disabled = this.currentStep === 0;
 
                 this.updateButtons();
             }
         };
-        if(this.devSubmitBtn){
-            this.devSubmitBtn.onclick = (e) => {
-                e.preventDefault();
-                if (this.currentStep !== this.stepWrappers.length - 1) return;
-
-                const currentStepEl = this.stepWrappers[this.currentStep];
-                if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
-
-                this.formEl.dispatchEvent(new Event("submit"));
-            };
-        }
-
         navContainer.appendChild(prevBtn);
         navContainer.appendChild(nextBtn);
         this.formEl.appendChild(navContainer);
         this.updateButtons();
     }
+    /**
+     * Resets the form to the first step and updates the layout accordingly.
+     * Useful after clearing the form.
+     */
+    public resetToFirstStep(): void {
+        if (this.stepWrappers.length > 0) {
+            this.currentStep = 0;
+            this.showStep(0);
+            this.updateButtons();
+        }
+    }
+    /**
+     * Jumps to the step containing the specified field.
+     * Useful after validation to automatically navigate the user to the first step with an invalid input.
+     * Also updates the progress bar, step indicator, and submit button visibility accordingly.
+     *
+     * @param fieldId - The ID of the field that caused validation failure.
+     */
+    public showStepContainingField(fieldId: string) {
+        const stepContainers = this.formEl.querySelectorAll<HTMLElement>(".form-step[data-step-index]");
+
+        for (let i = 0; i < stepContainers.length; i++) {
+            const step = stepContainers[i];
+            if (step.querySelector(`#container-${fieldId}`)) {
+                this.currentStep = i;
+                this.showStep(this.currentStep);
+                this.updateButtons();
+                break;
+            }
+        }
+    }
+
 }

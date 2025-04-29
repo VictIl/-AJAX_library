@@ -24,14 +24,12 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     const fieldContainer = document.createElement("div");
     fieldContainer.id = `container-${fieldDef.id}`;
 
-
     //new
     const errorContainer = document.createElement("div");
-    errorContainer.id = `error-${fieldDef.id}`; // ✅ Important!
+    errorContainer.id = `error-${fieldDef.id}`;
     errorContainer.classList.add("error-message");
     errorContainer.style.color = "red";
     errorContainer.style.display = "none";
-
 
     switch (fieldDef.type) {
         case "email":
@@ -47,6 +45,13 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldEl.id = fieldDef.id;
             fieldEl.classList.add("checkbox-input");
             break;
+        case "phone":
+            fieldEl = document.createElement("input");
+            fieldEl.setAttribute("type", "tel");
+            fieldEl.id = fieldDef.id;
+            fieldEl.classList.add("phone-input");
+            break;
+
         case "autocomplete":
             fieldEl = document.createElement("input");
             fieldEl.id = fieldDef.id;
@@ -102,7 +107,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
 
             if (fieldDef.options && fieldDef.options.length > 0) {
                 fieldDef.options.forEach(option => {
-                    const sanitizedOption = String(option).trim(); // ✅ sanitize explicitly here!
+                    const sanitizedOption = String(option).trim();
 
                     const radioWrapper = document.createElement("label");
                     radioWrapper.classList.add("radio-option");
@@ -129,6 +134,14 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             } else {
                 Logger.logWarning("Radio field has no options.");
             }
+            break;
+        case "textarea":
+            const ta = document.createElement("textarea");
+            ta.id = fieldDef.id;
+            ta.classList.add("textarea-input");
+            // give it some visible height:
+            ta.rows = 4;
+            fieldEl = ta;
             break;
 
         case "select":
@@ -248,10 +261,12 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldEl.id = fieldDef.id;
     }
 
+
+
+
     if (fieldDef.label) {
 
         const labelEl = document.createElement("label");
-        //labelEl.setAttribute("for", fieldDef.id);
         labelEl.classList.add("field-label");
         labelEl.innerText = fieldDef.label;
 
@@ -263,7 +278,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldContainer.appendChild(fieldEl);
             fieldContainer.appendChild(labelEl);
         } else {
-            fieldContainer.appendChild(labelEl);  // label first
+            fieldContainer.appendChild(labelEl);
         }
     }
 
@@ -273,7 +288,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
         noteDiv.innerText = fieldDef.note;
         fieldContainer.appendChild(noteDiv);
     }
-    if (fieldDef.note && fieldDef.notePosition === "help-icon") {
+    if (fieldDef.note/* && fieldDef.notePosition === "help-icon"*/) {
 
         const helpIcon = document.createElement("span");
         helpIcon.classList.add("help-icon");
@@ -294,6 +309,23 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     }
 
     if (fieldDef.type != "checkbox") fieldContainer.appendChild(fieldEl);
+
+    const maxLengthRule = fieldDef.validations?.find(v => v.rule === "maxLength" && v.value?.length);
+    if (maxLengthRule && (fieldDef.type === "text" || fieldDef.type === "textarea")) {
+        const limit = maxLengthRule.value.length;
+
+        const counter = document.createElement("div");
+        counter.className = "char-counter";
+        counter.innerText = `0 / ${limit}`;
+
+        (fieldEl as HTMLInputElement | HTMLTextAreaElement).addEventListener("input", (e) => {
+            const len = (e.target as HTMLInputElement | HTMLTextAreaElement).value.length;
+            counter.innerText = `${len} / ${limit}`;
+        });
+
+        fieldContainer.appendChild(counter);
+    }
+
     fieldContainer.appendChild(errorContainer);
     return fieldContainer;
 }

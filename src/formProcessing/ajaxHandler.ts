@@ -1,4 +1,26 @@
-export class AJAXHandler {
+import {Logger} from "./logger";
+/**
+ * AJAXHandler class
+ * ------------------
+ *
+ * Provides utility methods for performing asynchronous network operations within the dynamic form generation library.
+ *
+ * Main features:
+ *
+ * - Global headers management for all requests
+ * - Global fetch timeout control (default: 5000ms)
+ * - Retry mechanism with delay for fetch failures
+ * - POST and GET requests with centralized error logging
+ * - CSRF token injection for secured requests
+ * - Fetching dynamic field options with fallback to static field options if remote fails
+ * - Fetching autocomplete suggestions with fallback to static options
+ * - Automatic debounce for fetch-heavy dynamic fields
+ * - Uniform logging and error handling using the Logger system
+ *
+ */
+ export class AJAXHandler {
+    private static globalTimeout: number = 5000;
+
     private static globalHeaders: Record<string, string> = {
         "Content-Type": "application/json"
     };
@@ -6,46 +28,73 @@ export class AJAXHandler {
     static setGlobalHeaders(headers: Record<string, string>) {
         this.globalHeaders = {...this.globalHeaders, ...headers};
     }
-
+    /**
+     * Sends a POST request to the specified URL with JSON payload.
+     * Applies global timeout protection.
+     * @param url - The endpoint URL.
+     * @param payload - The data to send in the body of the request.
+     * @returns Parsed JSON response.
+     * @throws Error if the request fails or returns a non-OK status.
+     */
     static async post(url: string, payload: object): Promise<any> {
         try {
             const headers = {...this.globalHeaders};
             const csrf = this.getCSRFToken();
             if (csrf) headers["X-CSRF-Token"] = csrf;
 
-            const res = await fetch(url, {
+            const res = await this.fetchWithTimeout(url, {
                 method: "POST",
                 headers,
                 body: JSON.stringify(payload)
             });
-            if (!res.ok) throw new Error(`Status ${res.status}`);
-            return await res.json();
+            if (!res.ok) {
+                Logger.logError(`POST to ${url} failed with status ${res.status}`, "AJAXHandler");
+                throw new Error(`HTTP ${res.status}`);
+            }
+
+            try {
+                return await res.json();
+            } catch (jsonErr) {
+                Logger.logError("Failed to parse POST response JSON", "AJAXHandler", jsonErr);
+                throw jsonErr;
+            }
         } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            console.error("AJAX POST Error:", err);
-
-            throw err;  //to show form level error
-            //return { success: false, error: message };
+            Logger.logError("AJAX POST Error", "AJAXHandler", err);
+            throw err;
         }
     }
 
-    static async fetchData(url: string): Promise<any> {
-        try {
-            const res = await fetch(url, {
-                method: "GET",
-                headers: this.globalHeaders
-            });
-            return await res.json();
-        } catch (e) {
-            console.error("AJAX GET Error:", e);
-            return null;
-        }
-    }
-
+    // static async fetchData(url: string): Promise<any> {
+    //     try {
+    //         const res = await fetch(url, {
+    //             method: "GET",
+    //             headers: this.globalHeaders
+    //         });
+    //         if (!res.ok) {
+    //             Logger.logError(`GET ${url} failed with status ${res.status}`, "AJAXHandler");
+    //             return null;
+    //         }
+    //         return await res.json();
+    //     } catch (err) {
+    //         Logger.logError("AJAX GET Error", "AJAXHandler", err);
+    //         return null;
+    //     }
+    // }
+    /**
+     * Sends a POST request for asynchronous field validation.
+     * @param endpoint - Validation API endpoint.
+     * @param fieldId - ID of the field being validated.
+     * @param value - Current field value.
+     * @returns Server validation result.
+     */
     static async sendValidationRequest(endpoint: string, fieldId: string, value: any): Promise<any> {
+        Logger.logInfo("sending");
         return this.post(endpoint, {fieldId, value});
     }
-
+    /**
+     * Retrieves CSRF token from meta tags or cookies if available.
+     * @returns CSRF token string or null if not found.
+     */
     static getCSRFToken(): string | null {
         const tokenMeta = document.querySelector('meta[name="csrf-token"]');
         if (tokenMeta) return tokenMeta.getAttribute("content");
@@ -53,7 +102,15 @@ export class AJAXHandler {
         const csrfCookie = document.cookie.split("; ").find(row => row.startsWith("XSRF-TOKEN="));
         return csrfCookie ? csrfCookie.split("=")[1] : null;
     }
-
+    /**
+     * Tries to fetch a URL with retries on failure.
+     * Each retry waits for a specified delay.
+     * @param url - The URL to fetch.
+     * @param options - Fetch options.
+     * @param retries - Number of retry attempts (default 2).
+     * @param delay - Delay between retries in milliseconds (default 300ms).
+     * @returns Successful fetch Response or throws error after retries exhausted.
+     */
     static async retryableFetch(
         url: string,
         options: RequestInit,
@@ -63,17 +120,29 @@ export class AJAXHandler {
         let lastError;
         for (let i = 0; i <= retries; i++) {
             try {
-                return await fetch(url, options);
+                //return await fetch(url, options);
+                return await this.fetchWithTimeout(url, options);
             } catch (err) {
                 lastError = err;
                 await new Promise((res) => setTimeout(res, delay));
             }
         }
+        Logger.logError(`Retryable fetch failed after ${retries + 1} attempts: ${url}`, "AJAXHandler", lastError);
         throw lastError;
     }
 
     static debounceMap: Record<string, NodeJS.Timeout> = {};
-
+    /**
+     * Fetches and dynamically updates options for a select or radio field based on user input or parent field value.
+     * Displays a loading indicator during the fetch, shows an error message if fetch fails,
+     * and safely clears outdated saved values if loading fails.
+     *
+     * @param endpointTemplate - URL template containing a '{{value}}' placeholder (and optionally '{{parentValue}}').
+     * @param value - The current value to insert into the endpoint URL.
+     * @param targetFieldId - The ID of the field to populate with new options.
+     * @param formEl - The parent form element containing the field.
+     * @param savedValue - (Optional) Previously saved field value to restore if still valid after fetch.
+     */
     static async fetchOptionsWithValue(
         endpointTemplate: string,
         value: any,
@@ -81,7 +150,22 @@ export class AJAXHandler {
         formEl: HTMLElement,
         savedValue?: string
     ): Promise<void> {
+        const selectEl = formEl.querySelector(`select#${targetFieldId}`) as HTMLSelectElement;
+        const radioWrapper = formEl.querySelector(`div#${targetFieldId}`);
 
+        if(selectEl){
+            const loadingOption = document.createElement("option");
+            loadingOption.value = "";
+            loadingOption.disabled = true;
+            loadingOption.selected = true;
+            loadingOption.textContent = "Loading options...";
+            selectEl.appendChild(loadingOption);
+        }else if (radioWrapper){
+            const loadingText = document.createElement("div");
+            loadingText.className = "radio-loading-message";
+            loadingText.innerText = "Loading options...";
+            radioWrapper.appendChild(loadingText);
+        }
         const endpoint = endpointTemplate.replace("{{value}}", encodeURIComponent(value));
         if (!endpoint) return;
 
@@ -90,153 +174,280 @@ export class AJAXHandler {
         }
 
         this.debounceMap[targetFieldId] = setTimeout(async () => {
+            let options: string[] = [];
+
             try {
-                const response = await this.retryableFetch(endpoint, {method: "GET"});
-                const data = await response.json();
-                if (!Array.isArray(data)) return;
+                const res = await this.retryableFetch(endpoint, { method: "GET" });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                if (!Array.isArray(data)) {
+                    throw new Error("Unexpected payload");
+                }
+                options = data as string[];
+            } catch (err) {
+                Logger.logWarning(
+                    `Could not load API options for ${targetFieldId}: ${String(err)} — falling back.`,
+                    "AJAXHandler"
+                );
+                const fieldMap = (formEl as any).__fieldMap;
+                const fieldDef = fieldMap?.[targetFieldId];
+                if (fieldDef?.options && Array.isArray(fieldDef.options)) {
+                    options = fieldDef.options as string[];
+                } else {
+                    Logger.logWarning(
+                        `No static options defined for ${targetFieldId}`,
+                        "AJAXHandler"
+                    );
+                    options = [];
+                }
+            }
 
-                const selectEl = formEl.querySelector(`select#${targetFieldId}`) as HTMLSelectElement;
-                const radioWrapper = formEl.querySelector(`div#${targetFieldId}`);
+            const fieldMap = (formEl as any).__fieldMap;
+            const formData = (formEl as any).__formDataRef;
 
-                if (selectEl) {
-                    selectEl.innerHTML = "";
-                    data.forEach(opt => {
-                        const option = document.createElement("option");
-                        option.value = opt;
-                        option.text = opt;
-                        selectEl.appendChild(option);
-                    });
+            if (selectEl) {
+                selectEl.innerHTML = "";
 
-                    if (savedValue && data.includes(savedValue)) {
-                        selectEl.value = savedValue;
-                    } else {
-                        if (selectEl.options.length > 0) {
-                            selectEl.value = selectEl.options[0].value;
-                            const updateFn = (formEl as any).__fieldUpdateMap?.[targetFieldId];
-                            if (updateFn) updateFn(); //is needed?
-                        }
+
+                if (options.length === 0) {
+                    const errorOption = document.createElement("option");
+                    errorOption.value = "";
+                    errorOption.disabled = true;
+                    errorOption.selected = true;
+                    errorOption.textContent = "Could not load options";
+                    selectEl.appendChild(errorOption);
+                    if (fieldMap?.[targetFieldId] && formData) {
+                        formData[targetFieldId] = "";
+                        fieldMap[targetFieldId].value = "";
                     }
-                } else if (radioWrapper) {
+                    return;
+                }
+                options.forEach(opt => {
+                    const option = document.createElement("option");
+                    option.value = opt;
+                    option.text = opt;
+                    selectEl.appendChild(option);
+                });
 
-                    radioWrapper.innerHTML = "";
-                    data.forEach(opt => {
-                        const radioId = `${targetFieldId}-${opt}`;
-                        const radio = document.createElement("input");
-                        radio.type = "radio";
-                        radio.name = targetFieldId;
-                        radio.value = opt;
-
-                        if (savedValue === opt) {
-                            radio.checked = true;
-                        }
-                        radio.id = radioId;
-
-                        const label = document.createElement("label");
-                        label.setAttribute("for", radioId);
-                        label.classList.add("radio-option");
-                        label.appendChild(radio);
-                        label.appendChild(document.createTextNode(opt));
-
-                        radioWrapper.appendChild(label);
-
-                    });
-
-                    const radios = radioWrapper.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${targetFieldId}"]`);
-                    const updateFn = (formEl as any).__fieldUpdateMap?.[targetFieldId];
-
-                    let selectedValue: string | undefined = undefined;
-
-                    if (savedValue && data.includes(savedValue)) {
-                        selectedValue = savedValue;
-                    } else if (radios.length > 0) {
-                        selectedValue = radios[0].value;
+                if (savedValue && options.includes(savedValue)) {
+                    selectEl.value = savedValue;
+                } else {
+                    if (selectEl.options.length > 0) {
+                        selectEl.value = selectEl.options[0].value;
+                        const updateFn = (formEl as any).__fieldUpdateMap?.[targetFieldId];
+                        if (updateFn) updateFn();
                     }
-                    radios.forEach(r => r.checked = r.value === selectedValue);
+                }
+            }
+            else if (radioWrapper) {
+                radioWrapper.innerHTML = "";
 
-                    const fieldMap = (formEl as any).__fieldMap;
-                    const formData = (formEl as any).__formDataRef;
-                    if (selectedValue && fieldMap?.[targetFieldId] && formData) {
-                        formData[targetFieldId] = selectedValue;
-                        fieldMap[targetFieldId].value = selectedValue;
-                    } else {
-                        console.warn(`[AJAX radio] Could not set value for ${targetFieldId} — fieldMap or formData missing`);
+                if (options.length === 0) {
+                    const errorMessage = document.createElement("div");
+                    errorMessage.className = "radio-error-message";
+                    errorMessage.innerText = "Could not load options.";
+                    radioWrapper.appendChild(errorMessage);
+                    if (fieldMap?.[targetFieldId] && formData) {
+                        formData[targetFieldId] = "";
+                        fieldMap[targetFieldId].value = "";
                     }
+                    return;
+                }
+                options.forEach(opt => {
+                    const radioId = `${targetFieldId}-${opt}`;
+                    const radio = document.createElement("input");
+                    radio.type = "radio";
+                    radio.name = targetFieldId;
+                    radio.value = opt;
 
-                    if (selectedValue && updateFn) {
-                        const fakeEvent = new Event("change", {bubbles: true});
-                        const checkedRadio = Array.from(radios).find(r => r.checked);
-                        if (checkedRadio) {
-                            checkedRadio.dispatchEvent(fakeEvent);
-                        }
+                    if (savedValue === opt) {
+                        radio.checked = true;
                     }
-                    radios.forEach(radio => {
-                        if (updateFn) radio.addEventListener("change", updateFn);
-                    });
+                    radio.id = radioId;
+
+                    const label = document.createElement("label");
+                    label.setAttribute("for", radioId);
+                    label.classList.add("radio-option");
+                    label.appendChild(radio);
+                    label.appendChild(document.createTextNode(opt));
+
+                    radioWrapper.appendChild(label);
+
+                });
+
+                const radios = radioWrapper.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${targetFieldId}"]`);
+                const updateFn = (formEl as any).__fieldUpdateMap?.[targetFieldId];
+
+                let selectedValue: string | undefined = undefined;
+
+                if (savedValue && options.includes(savedValue)) {
+                    selectedValue = savedValue;
+                } else if (radios.length > 0) {
+                    selectedValue = radios[0].value;
+                }
+                radios.forEach(r => r.checked = r.value === selectedValue);
+
+                if (selectedValue && fieldMap?.[targetFieldId] && formData) {
+                    formData[targetFieldId] = selectedValue;
+                    fieldMap[targetFieldId].value = selectedValue;
+                } else {
+                    console.warn(`[AJAX radio] Could not set value for ${targetFieldId} — fieldMap or formData missing`);
                 }
 
-            } catch (err) {
-                //use logger!
-                console.warn(`Failed to fetch options for ${targetFieldId}:`, err);
+                if (selectedValue && updateFn) {
+                    const fakeEvent = new Event("change", {bubbles: true});
+                    const checkedRadio = Array.from(radios).find(r => r.checked);
+                    if (checkedRadio) {
+                        checkedRadio.dispatchEvent(fakeEvent);
+                    }
+                }
+                radios.forEach(radio => {
+                    if (updateFn) radio.addEventListener("change", updateFn);
+                });
             }
         }, 300);
     }
+    /**
+     * Fetches autocomplete suggestions for a text input based on user input and optional parent field value.
+     * Displays a loading indicator while fetching, shows a fallback message if no matches are found,
+     * and clears the internal saved value if suggestions cannot be loaded.
+     * Dynamically replaces '{{value}}' and (if defined) '{{parentValue}}' placeholders in the endpoint URL.
+     *
+     * @param endpointTemplate - URL template containing '{{value}}' (and optionally '{{parentValue}}') placeholders.
+     * @param input - The current user input value typed by the user.
+     * @param fieldId - The ID of the field to update with new suggestions.
+     * @param formEl - Reference to the parent form element containing the field.
+     * @param parentValue - Optional value of the parent field (dependsOn), if applicable.
+     */
+    static async fetchSuggestions(endpointTemplate: string, input: string, fieldId: string, formEl: HTMLElement,parentValue?:string): Promise<void> {
+        const inputEl = formEl.querySelector(`#${fieldId}`) as HTMLInputElement;
+        if (inputEl) {
+            let dropdown = formEl.querySelector(`.custom-dropdown[data-for="${fieldId}"]`) as HTMLDivElement;
+            if (!dropdown) {
+                dropdown = document.createElement("div");
+                dropdown.className = "custom-dropdown";
+                dropdown.dataset.for = fieldId;
+                formEl.appendChild(dropdown);
+                setupDropdownAutoClose(dropdown, inputEl);
+            }
+            dropdown.innerHTML = "";
+            const loadingItem = document.createElement("div");
+            loadingItem.className = "dropdown-option loading";
+            loadingItem.textContent = "Loading suggestions...";
+            dropdown.appendChild(loadingItem);
+        }
 
-    static async fetchSuggestions(endpointTemplate: string, input: string, fieldId: string, formEl: HTMLElement): Promise<void> {
-        const endpoint = endpointTemplate.replace("{{value}}", encodeURIComponent(input));
+        let endpoint = endpointTemplate;
+        if (endpoint.includes("{{parentValue}}")) {
+            endpoint = endpoint.replace("{{parentValue}}", encodeURIComponent(parentValue || ""));
+        }
+        endpoint = endpoint.replace("{{value}}", encodeURIComponent(input));
+
         if (!endpoint) return;
 
         if (this.debounceMap[fieldId]) clearTimeout(this.debounceMap[fieldId]);
 
         this.debounceMap[fieldId] = setTimeout(async () => {
+            if (!document.body.contains(formEl)) return;   //new, in case user navigated away
+            let suggestions: string[] = [];
+
             try {
                 const res = await this.retryableFetch(endpoint, { method: "GET" });
-                const suggestions: string[] = await res.json();
 
-                const inputEl = formEl.querySelector(`#${fieldId}`) as HTMLInputElement;
-                if (!inputEl) return;
-
-                let dropdown = formEl.querySelector(`.custom-dropdown[data-for="${fieldId}"]`) as HTMLDivElement;
-                if (!dropdown) {
-                    dropdown = document.createElement("div");
-                    dropdown.className = "custom-dropdown";
-                    dropdown.dataset.for = fieldId;
-                    formEl.appendChild(dropdown);
-
-                    setupDropdownAutoClose(dropdown, inputEl);
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
                 }
 
-                dropdown.style.position = "absolute";
-                dropdown.style.top = `${inputEl.offsetTop + inputEl.offsetHeight}px`;
-                dropdown.style.left = `${inputEl.offsetLeft}px`;
-                dropdown.style.width = `${inputEl.offsetWidth}px`;
-                dropdown.style.display = "block";
+                const data = await res.json();
+                if (!Array.isArray(data)) {
+                    throw new Error("Unexpected payload");
+                }
 
-                dropdown.innerHTML = "";
+                suggestions = data as string[];
+            }
+            catch (err) {
+                Logger.logWarning(
+                    `Could not load API suggestions for ${fieldId}: ${String(err)} — falling back.`,
+                    "AJAXHandler"
+                );
 
-                const sorted = [...suggestions].sort();
-                if (sorted.length === 0) {
-                    const noMatch = document.createElement("div");
-                    noMatch.className = "dropdown-option no-match";
-                    noMatch.textContent = "No matches found";
-                    dropdown.appendChild(noMatch);
+                const fieldMap = (formEl as any).__fieldMap;
+                const fieldDef = fieldMap?.[fieldId];
+                if (fieldDef?.options && Array.isArray(fieldDef.options)) {
+                    suggestions = fieldDef.options as string[];
                 } else {
-                    sorted.forEach(option => {
-                        const item = document.createElement("div");
-                        item.className = "dropdown-option";
-                        item.textContent = option;
-                        item.dataset.value = option;
-
-                        item.onclick = () => {
-                            inputEl.value = option;
-                            inputEl.dispatchEvent(new Event("input", { bubbles: true }));
-                            dropdown.style.display = "none";
-                        };
-
-                        dropdown.appendChild(item);
-                    });
+                    Logger.logWarning(
+                        `No static options defined for ${fieldId}`,
+                        "AJAXHandler"
+                    );
+                    suggestions = [];
                 }
-            } catch (err) {
-                console.warn(`Failed to fetch autocomplete suggestions for ${fieldId}:`, err);
+            }
+            //const inputEl = formEl.querySelector(`#${fieldId}`) as HTMLInputElement;
+            if (!inputEl) return;
+
+            //new
+            if (document.activeElement !== inputEl) {
+                console.log(`[SKIP] Field ${fieldId} is not focused, not showing dropdown`);//delete
+                return;
+            }
+
+            let dropdown = formEl.querySelector(`.custom-dropdown[data-for="${fieldId}"]`) as HTMLDivElement;
+            if (!dropdown) {
+                dropdown = document.createElement("div");
+                dropdown.className = "custom-dropdown";
+                dropdown.dataset.for = fieldId;
+                formEl.appendChild(dropdown);
+
+                setupDropdownAutoClose(dropdown, inputEl);
+            }
+            //new
+            if (!dropdown.parentElement || dropdown.parentElement !== inputEl.parentElement) {
+                inputEl.parentElement?.appendChild(dropdown);
+            }
+//
+            dropdown.style.position = "absolute";
+            dropdown.style.top = `${inputEl.offsetTop + inputEl.offsetHeight}px`;
+            dropdown.style.left = `${inputEl.offsetLeft}px`;
+            dropdown.style.width = `${inputEl.offsetWidth}px`;
+            dropdown.style.display = "block";
+
+            dropdown.innerHTML = "";
+            const fieldMap = (formEl as any).__fieldMap;
+            const formData = (formEl as any).__formDataRef;
+
+            const sorted = [...suggestions].sort();
+            if (sorted.length === 0) {
+                const noMatch = document.createElement("div");
+                noMatch.className = "dropdown-option no-match";
+                noMatch.textContent = "No matches found";
+                dropdown.appendChild(noMatch);
+                if (fieldMap?.[fieldId] && formData) {
+                    formData[fieldId] = "";
+                    fieldMap[fieldId].value = "";
+                }
+                return;
+
+            } else {
+                sorted.forEach(option => {
+                    const item = document.createElement("div");
+                    item.className = "dropdown-option";
+                    item.textContent = option;
+                    item.dataset.value = option;
+
+                    dropdown.appendChild(item);
+                    item.onclick = () => {
+                        inputEl.value = option;
+                       // inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+                        const updateFn = (formEl as any).__fieldUpdateMap?.[fieldId];
+                        if (typeof updateFn === "function") updateFn();
+                        dropdown.style.display = "none";
+                        inputEl.blur();
+
+                    };
+                });
             }
         }, 300);
 
@@ -261,6 +472,22 @@ export class AJAXHandler {
                 }, 150);
             });
         }
+    }
+    /**
+     * Internally used to apply a timeout to a fetch request.
+     * @param url - The URL to fetch.
+     * @param options - Fetch options.
+     * @returns Promise that resolves with Response or rejects after timeout.
+     */
+    private static async fetchWithTimeout(url: string, options: RequestInit = {}): Promise<Response> {
+        const timeoutPromise = new Promise<Response>((_, reject) => {
+            setTimeout(() => reject(new Error(`Fetch timeout after ${AJAXHandler.globalTimeout}ms`)), AJAXHandler.globalTimeout);
+        });
+
+        return Promise.race([
+            fetch(url, options),
+            timeoutPromise
+        ]) as Promise<Response>;
     }
 
 }

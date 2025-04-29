@@ -84,3 +84,9 @@
     color: #a0855b;
     border-color: #a0855b;
 }
+input,
+textarea,
+select {
+    color: inherit;
+    background-color: #fff;
+}

@@ -1,22 +1,46 @@
-// schemaParser.ts
-
 import { FieldDefinition, ParsedSchema } from "../../types";
 import { Logger } from "../../formProcessing/logger";
 export function parseSchema(jsonConfig: any): ParsedSchema {
     try {
         if (!jsonConfig || typeof jsonConfig !== "object") {
-            throw new Error("Invalid config.ts: must be a non-null object.");
+            throw new Error("Invalid config: must be a non-null object.");
         }
 
         if (!Array.isArray(jsonConfig.fields)) {
-            throw new Error("Invalid config.ts: 'fields' must be an array.");
+            throw new Error("Invalid config: 'fields' must be an array.");
         }
+        const layoutFieldIds = new Set<string>();
+        (jsonConfig.layout || []).forEach((section: any) => {
+            section.columns?.forEach((col: any) => {
+                col.fields?.forEach((fieldId: string) => layoutFieldIds.add(fieldId));
+            });
+        });
 
         const fields: FieldDefinition[] = jsonConfig.fields.map((field: any) => {
-            if (!field.id || !field.type) {
-                Logger.logWarning(`Skipping field with missing id/type: ${JSON.stringify(field)}`, "parseSchema");
-                // throw new Error(`Invalid field definition: "id" and "type" are required. Field: ${JSON.stringify(field)}`);
+            if (!field.id ) {
+                Logger.logWarning(`Skipping field with missing id: ${JSON.stringify(field)}`, "parseSchema", jsonConfig.formId);
                 return null;
+            }
+            if (!field.type) {
+                Logger.logWarning(`Skipping field '${field.id}' with missing type`, "parseSchema",jsonConfig.formId);
+                return null;
+            }
+            if (jsonConfig.layout && layoutFieldIds.size && !layoutFieldIds.has(field.id)) {
+                Logger.logWarning(`Field '${field.id}' is defined in 'fields' but not used in layout. It will be ignored.`, "parseSchema", jsonConfig.formId);
+                return null;
+            }
+            if (field.type === "radio" && !field.options?.length && !field.dataEndpoint) {
+                Logger.logWarning(`Radio field '${field.id}' must define either static options or a dataEndpoint`, "parseSchema", jsonConfig.formId);
+                return null;
+            }
+            if (field.type === "checkbox" && field.dataEndpoint) {
+                Logger.logWarning(`Field '${field.id}' of type 'checkbox' should not have a dataEndpoint`, "parseSchema", jsonConfig.formId);
+            }
+            if (field.type === "autocomplete" && !field.dataEndpoint && !field.options?.length) {
+                Logger.logWarning(`Autocomplete field '${field.id}' is missing a dataEndpoint`, "parseSchema", jsonConfig.formId);
+            }
+            if (field.dependsOn && !field.dataEndpoint) {
+                Logger.logWarning(`Autocomplete field '${field.id}' is missing a dataEndpoint`, "parseSchema", jsonConfig.formId);
             }
 
             return {
@@ -37,8 +61,7 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
             };
         }).filter(Boolean);
 
-        Logger.logInfo("Schema parsed successfully", "parseSchema");
-        //RECHECK
+        Logger.logInfo("Schema parsed successfully", "parseSchema",jsonConfig.formId);
         return {
             formId: jsonConfig.formId || "",
             fields,
@@ -47,11 +70,13 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
         };
     } catch (error) {
         const err = error instanceof Error ? error : new Error("Unknown error occurred in parseSchema");
-        Logger.logError(err.message, "parseSchema", err);
+
+        Logger.logError(err.message, "parseSchema", err, jsonConfig.formId);
         return {
             formId: jsonConfig.formId || "",
             fields: [],
-            layout: jsonConfig.layout || []
+            layout: jsonConfig.layout || [],
+            formOptions:{}
         };
     }
 }

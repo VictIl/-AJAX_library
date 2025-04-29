@@ -345,6 +345,17 @@ select:focus {
 .eye-toggle .eye-visible {
     display: inline-block;
 }
+.char-counter {
+    font-size: 0.8em;
+    color: #999;
+    text-align: right;
+    margin-top: 2px;
+}
+.phone-input {
+    padding-left: 10px;
+    letter-spacing: 1px;
+}
+
 
 .eye-toggle.showing .eye-visible {
     display: none;
@@ -352,4 +363,22 @@ select:focus {
 
 .eye-toggle.showing .eye-hidden {
     display: inline-block;
+}
+.submit-button {
+    display: block;
+    margin: 2rem auto 1rem auto;
+    padding: 0.75rem 1.5rem;
+    font-size: 1rem;
+}
+.submit-container {
+    display: flex;
+    justify-content: center;
+    margin-top: 2rem;
+}
+input[type="radio"] {
+    accent-color: #101010; /* or whatever theme color you prefer */
+    background-color: #fff; /* optional, fixes appearance on Firefox */
+}
+input[type="checkbox"] {
+    accent-color: #151515;
 }

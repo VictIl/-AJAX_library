@@ -1,64 +1,120 @@
-// src/core/FormLibrary.ts
-import { LibraryConfig } from "./config";
 import { StateManager } from "./stateManagment/stateManager";
 import { DefaultLocalRepository } from "./repositories/defaultLocalRepository";
-import { ParsedSchema } from "./types";
+import { ParsedSchema,LibraryConfig } from "./types";
 import { FormGenerator } from "./core/formGeneration/formGenerator";
 import { parseSchema } from "./core/schemaParser/parseSchema";
-import {Logger} from "./formProcessing/logger";
-export interface FormLibraryStatic {
-    new(): never;
-    init(config?: LibraryConfig): void;
-    config: LibraryConfig;
-    stateManager: StateManager;
-    parseSchema: typeof parseSchema;
-    generateForm(schema: ParsedSchema, formData: Record<string, any>): HTMLElement;
-    FormGenerator: typeof FormGenerator;
-    DefaultLocalRepository: typeof DefaultLocalRepository;
-}
-const FormLibraryImpl = class FormLibrary {
+import { Logger } from "./formProcessing/logger";
+import { registerValidationRule,modifyValidationRule } from "./repositories/validationRuleRepository";
+import {AJAXHandler} from "./formProcessing/ajaxHandler";
+
+export class FormLibrary {
     private static _config: LibraryConfig = {};
     private static _stateManager: StateManager;
-
-    static init(config: LibraryConfig = {}) {
+    private static _isInitialized = false;
+    /**
+     * Initializes the library with custom configuration options.
+     * Sets up logging behavior, developer error handling, and the chosen state repository.
+     *
+     * @param config - Optional configuration object to control logging, state management, and error handling.
+     */
+    static init(config: LibraryConfig = {}): void {
+        if (this._isInitialized) return;
         this._config = {
             loggingEnabled: config.loggingEnabled ?? true,
             developerErrorCallback: config.developerErrorCallback,
+            forwardWarningsAsErrors: config.forwardWarningsAsErrors ?? false,
             stateRepository: config.stateRepository ?? new DefaultLocalRepository()
         };
+
         this._stateManager = new StateManager(this._config.stateRepository!);
-        Logger.configure({
-            loggingEnabled: this._config.loggingEnabled,
-            developerErrorCallback: this._config.developerErrorCallback
-        });
-        if (window.location.protocol !== "https:") {
+        this._isInitialized = true;
+        if (typeof window !== "undefined" && window.location.protocol !== "https:") {
             Logger.logWarning("It is strongly recommended to use HTTPS to securely transmit sensitive data (like passwords).", "FormLibrary");
         }
-
     }
 
     static get config(): LibraryConfig {
         return this._config;
     }
-
+    static get isInitialized() {
+        return this._isInitialized;
+    }
     static get stateManager(): StateManager {
         return this._stateManager;
     }
 
     static parseSchema = parseSchema;
-
-    static generateForm(schema: ParsedSchema, formData: Record<string, any>) {
-       // const generator = new FormGenerator(schema, formData);
+    static registerValidationRule = registerValidationRule;
+    static modifyValidationRule=modifyValidationRule;
+    /**
+     * Generates a fully functional form based on the provided schema and optional initial form data.
+     * If `init()` has not been called yet, a fallback default configuration will be applied.
+     *
+     * @param schema - The parsed form schema containing layout, fields, and options.
+     * @param formData - Optional object containing prefilled values for the form.
+     * @returns An HTMLFormElement with full validation, layout, and state-saving behavior.
+     */
+    static generateForm(schema: ParsedSchema, formData: Record<string, any>): HTMLElement {
+        // fallback if dev forgot to call init()
+        if (!this._isInitialized) {
+            console.warn("[FormLibrary] No init() config found. Applying default config.");
+            this.init({
+                loggingEnabled: false,
+                forwardWarningsAsErrors: false,
+                developerErrorCallback: (err) =>
+                    console.warn("[FormLibrary] Default error handler:", err.message),
+                stateRepository: new DefaultLocalRepository()
+            });
+        }
         const generator = new FormGenerator(schema, formData, {
             loggingEnabled: this._config.loggingEnabled,
             developerErrorCallback: this._config.developerErrorCallback,
             stateManager: this._stateManager
         });
-
         return generator.generate();
     }
-};
-
-(FormLibraryImpl as any).FormGenerator = FormGenerator;
-(FormLibraryImpl as any).DefaultLocalRepository = DefaultLocalRepository;
-export const FormLibrary = FormLibraryImpl as unknown as FormLibraryStatic;
+    /**
+     * Submits a form's collected data to the specified URL via POST request.
+     * Automatically attaches CSRF token if available and handles errors uniformly.
+     * Supports optional success and error callbacks.
+     *
+     * @param formEl - The form element generated by the library.
+     * @param url - The backend API endpoint to submit the form data.
+     * @param onSuccess - Optional callback for successful submission (receives response).
+     * @param onError - Optional callback for failed submission (receives error object).
+     * @returns Promise resolving to the server response if successful, or throws error.
+     */
+    static async submitForm(
+        formEl: HTMLFormElement,
+        url: string,
+        onSuccess?: (response: any) => void,
+        onError?: (error: any) => void
+    ): Promise<any> {
+        const formData = (formEl as any).__formDataRef;
+        if (!formData) {
+            const err = new Error("Form data not available for submission. Make sure the form was generated by FormLibrary.");
+            if (onError) onError(err);
+            throw err;
+        }
+        try {
+            const response = await AJAXHandler.post(url, formData);
+            if (onSuccess) onSuccess(response);
+            return response;
+        } catch (error) {
+            if (onError) onError(error);
+            throw error;
+        }
+    }
+    /**
+     * Clears saved form state by form ID.
+     */
+    static clearState = (formId: string) => this._stateManager.clearState(formId);
+    /**
+     * Saves form data manually by form ID.
+     */
+    static saveState = (formId: string, data: any) => this._stateManager.saveState(formId, data);
+    /**
+     * Loads previously saved form state by form ID.
+     */
+    static loadState = (formId: string) => this._stateManager.loadState(formId);
+}

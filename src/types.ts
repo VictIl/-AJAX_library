@@ -1,5 +1,4 @@
 // src/types.ts
-
 export interface ValidationRule {
     rule: string;
     value?: any;
@@ -8,11 +7,7 @@ export interface FieldTrigger {
     value: any | any[];
     showFields?: string[];
     hideFields?: string[];
-    // future extensions:
-    // disableFields?: string[];
-    // enableFields?: string[];
 }
-
 export interface FieldDefinition {
     isVisible?: boolean;
     id: string;
@@ -39,6 +34,7 @@ export interface LayoutBlock {
 }
 
 export interface FormOptions {
+    submitUrl?: string;
     useSteps?: boolean;
     showProgressBar?: boolean;
     template?: string;
@@ -47,7 +43,8 @@ export interface FormOptions {
         previous?: string;
         submit?:string;
     };
-    saveFileInputs?: boolean;
+    //saveFileInputs?: boolean; //seems not used???
+    clearOnSubmit?: boolean;
 }
 
 export interface ParsedSchema {
@@ -56,7 +53,6 @@ export interface ParsedSchema {
     layout?: LayoutBlock[];
     formOptions?: FormOptions;
 }
-
 export interface ValidationResult {
     valid: boolean;
     errorMessage?: string;
@@ -65,4 +61,15 @@ export interface StateRepository {
     saveState(formId: string, data: any): void;
     loadState(formId: string): any;
     clearState(formId: string): void;
+}
+export interface LibraryConfig {
+    loggingEnabled?: boolean;
+    developerErrorCallback?: (error: Error) => void;
+    stateRepository?: StateRepository;
+    forwardWarningsAsErrors?: boolean;
+}
+export interface LoggerConfig {
+    loggingEnabled?: boolean;
+    developerErrorCallback?: (error: Error) => void;
+    forwardWarningsAsErrors?: boolean;
 }

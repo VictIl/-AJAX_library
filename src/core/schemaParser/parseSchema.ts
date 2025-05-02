@@ -1,5 +1,12 @@
 import { FieldDefinition, ParsedSchema } from "../../types";
 import { Logger } from "../../formProcessing/logger";
+/**
+ * Validates and parses a raw form schema into a structured ParsedSchema.
+ * Filters invalid fields, applies defaults, and logs schema issues.
+ *
+ * @param jsonConfig - Raw JSON schema config.
+ * @returns Parsed and validated form schema.
+ */
 export function parseSchema(jsonConfig: any): ParsedSchema {
     try {
         if (!jsonConfig || typeof jsonConfig !== "object") {
@@ -48,6 +55,7 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
                 type: field.type,
                 accept: field.accept || undefined,
                 label: field.label || "",
+                placeholder:field.placeholder||undefined,
                 options: field.options || [],
                 value: field.value || null,
                 note: field.note||undefined,
@@ -56,7 +64,6 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
                 triggers: field.triggers || [],
                 dependsOn:field.dependsOn||undefined,
                 dataEndpoint:field.dataEndpoint||undefined,
-                isVisible: true,
                 asyncValidationEndpoint: field.asyncValidationEndpoint || undefined
             };
         }).filter(Boolean);

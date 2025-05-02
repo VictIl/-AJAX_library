@@ -77,7 +77,7 @@ export function validateField(
     if (container && container.style.display === "none") {
         return { valid: true };
     }
-    field.value = typeof field.value === "string" ? sanitize(field.value) : field.value;
+
     if (field.type === "checkbox") {
         const checkboxEl = document.getElementById(field.id) as HTMLInputElement;
         field.value = checkboxEl?.checked || false;
@@ -88,6 +88,7 @@ export function validateField(
     const errors: string[] = [];
 
     if (field.validations) {
+
         field.validations.forEach((rule: ValidationRule) => {
             const ruleFn = getValidationRule(rule.rule);
 
@@ -118,18 +119,6 @@ export function validateField(
             ? `${errors.slice(0, 2).join(" | ")}${errors.length > 2 ? " | ..." : ""}`
             : undefined,
     };
-}
-/**
- * Sanitizes a string by escaping special HTML characters.
- * Prevents potential XSS attacks by using a temporary DOM element.
- *
- * @param value - The raw input string to sanitize.
- * @returns The sanitized string with special characters safely escaped.
- */
- function sanitize(value: string): string {
-    const div = document.createElement("div");
-    div.textContent = value;
-    return div.textContent || "";
 }
 /**
  * Sanitizes user input for safe insertion into HTML.

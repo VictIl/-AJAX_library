@@ -1,0 +1,107 @@
+<!-- public/vue-app.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Vue Integration Test</title>
+    <link rel="stylesheet" href="../dist/styles/library.css" />
+    <link rel="stylesheet" href="../dist/styles/template-classic.css" />
+    <script type="importmap">
+        {
+          "imports": {
+            "vue": "https://unpkg.com/vue@3.4.15/dist/vue.esm-browser.js"
+          }
+        }
+    </script>
+    <script type="module">
+        import { createApp, ref, onMounted } from 'vue';
+        import { mountForm, FormLibrary } from '../dist/index.js';
+
+        const schema = {
+            formId: "vueTestForm",
+
+            formOptions: {
+                submitUrl: "/api/vue-submit",
+                showProgressBar:true,
+                buttonLabels: {
+                    next: "Next",
+                    previous: "Back",
+                    submit: "Finish"
+                },
+                useSteps: true
+            },
+            fields: [
+                { id: "firstName", type: "text", label: "First Name", validations: [{ rule: "required" }] },
+                { id: "email", type: "text", label: "Email", validations: [{ rule: "required" }] },
+                { id: "country", type: "select", label: "Country", options: ["USA", "Germany"] },
+                {
+                    id: "city",
+                    type: "select",
+                    label: "City",
+                    dependsOn: "country",
+                    dataEndpoint: "/api/cities?country={{value}}"
+                },
+                { id: "agree", type: "checkbox", label: "Agree to Terms", validations: [{ rule: "required" }] }
+            ],
+            layout: [
+                {
+                    type: "section",
+                    title: "User Info",
+                    columns: [{ fields: ["firstName", "email"] }]
+                },
+                {
+                    type: "section",
+                    title: "Location & Consent",
+                    columns: [{ fields: ["country", "city", "agree"] }]
+                }
+            ]
+        };
+        // --- Mock API responses for Vue form ---
+        const originalFetch = window.fetch;
+        window.fetch = async (input, init) => {
+            const url = typeof input === "string" ? input : (input instanceof Request ? input.url : "");
+
+            if (url.startsWith("/api/vue-submit")) {
+                console.log("Form submitted successfully!");    document.body.setAttribute('data-submit-success', 'true');
+
+                await new Promise(res => setTimeout(res, 300));
+                return new Response(JSON.stringify({ message: "OK" }), {
+                    headers: { "Content-Type": "application/json" }
+                });
+            }
+
+            if (url.startsWith("/api/cities")) {
+                const country = new URLSearchParams(url.split("?")[1]).get("country");
+                const cities = {
+                    USA: ["New York", "Boston"],
+                    Germany: ["Berlin", "Hamburg"]
+                };
+                await new Promise(res => setTimeout(res, 300));
+                return new Response(JSON.stringify(cities[country] || []), {
+                    headers: { "Content-Type": "application/json" }
+                });
+            }
+
+            return originalFetch(input, init);
+        };
+
+        FormLibrary.init({ loggingEnabled: true });
+
+        createApp({
+            setup() {
+                const containerRef = ref(null);
+                onMounted(() => {
+                    if (containerRef.value) {
+                        mountForm(containerRef.value, schema);
+                    }
+                });
+                return { containerRef };
+            },
+            template: `<div><h1>Vue Form Demo</h1><div id="vue-form" ref="containerRef"></div></div>`
+        }).mount("#app");
+    </script>
+</head>
+<body>
+<div id="app"></div>
+</body>
+</html>

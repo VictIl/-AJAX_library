@@ -1,14 +1,20 @@
-// renderFormEngine.ts
-
 import {FieldDefinition, FormOptions} from "../types";
 import {Logger} from "../formProcessing/logger";
-
+/**
+ * @returns A newly created HTMLFormElement with `noValidate` set to true.
+ */
 export function createFormElement(): HTMLFormElement {
     const formEl = document.createElement("form");
     formEl.noValidate = true;
     return formEl;
 }
-
+/**
+ * Creates and returns a styled submit button for the form.
+ *
+ * @param options - Optional form-level options to determine button label customization.
+ * @param formId - Optional form ID to uniquely identify the button (useful in multi-form setups).
+ * @returns A configured HTMLButtonElement.
+ */
 export function createSubmitButton(options?: FormOptions, formId?: string): HTMLButtonElement {
     const submit = document.createElement("button");
     submit.type = "submit";
@@ -18,7 +24,12 @@ export function createSubmitButton(options?: FormOptions, formId?: string): HTML
     submit.className = "submit-button";
     return submit;
 }
-
+/**
+ * Dynamically generates an HTML field element based on the provided field definition.
+ *
+ * @param fieldDef - The field configuration object.
+ * @returns An HTML element containing the field, its label, error container, additional UI helpers.
+ */
 export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     let fieldEl: HTMLElement;
     const fieldContainer = document.createElement("div");
@@ -161,7 +172,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             break;
 
         case "image": {
-            fieldEl = document.createElement("input") as HTMLInputElement;
+            fieldEl = document.createElement("input");
             fieldEl.setAttribute("type", "file");
             fieldEl.id = fieldDef.id;
             fieldEl.setAttribute("accept", fieldDef.accept || "image/*");
@@ -174,85 +185,70 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             previewContainer.id = `preview-${fieldDef.id}`;
             previewContainer.classList.add("image-preview-container");
 
-            // ✅ Restore previews from state (base64 strings)
-            if (fieldDef.value && Array.isArray(fieldDef.value)) {
-                fieldDef.value.forEach((base64: string, index: number) => {
-                    const previewWrapper = document.createElement("div");
-                    previewWrapper.style.position = "relative";
-                    previewWrapper.style.display = "inline-block";
-                    previewWrapper.classList.add("image-preview-container");
+            const base64Images: string[] = [];
 
-                    const preview = document.createElement("img");
-                    preview.src = base64;
-                    preview.classList.add("image-preview");
-
-                    const removeX = document.createElement("button");
-                    removeX.innerText = "X";
-                    removeX.classList.add("image-remove-btn");
-
-                    removeX.addEventListener("click", (e) => {
-                        e.preventDefault();
-                        previewWrapper.remove();
-                        fieldDef.value = fieldDef.value?.filter((_img: string, i: number) => i !== index);
-                    });
-
-                    previewWrapper.appendChild(preview);
-                    previewWrapper.appendChild(removeX);
-                    previewContainer.appendChild(previewWrapper);
-                });
-            }
-
-            fieldEl.addEventListener("change", (event) => {
+            const renderPreviews = () => {
                 previewContainer.innerHTML = "";
-                const files = Array.from((event.target as HTMLInputElement).files || []);
-                const dt = new DataTransfer();
-                const base64Images: string[] = [];
+                base64Images.forEach((base64, index) => {
+                    const wrapper = document.createElement("div");
+                    wrapper.style.position = "relative";
+                    wrapper.style.display = "inline-block";
+                    wrapper.classList.add("image-preview-container");
 
-                files.forEach((file: File, index: number) => {
-                    const reader = new FileReader();
+                    const img = document.createElement("img");
+                    img.className = "image-preview";
+                    img.src = base64;
 
-                    reader.onload = () => {
-                        console.log("before base64");
-                        const base64 = reader.result as string;
-                        base64Images.push(base64);
-                        console.log("after base64");
-                        const previewWrapper = document.createElement("div");
-                        previewWrapper.style.position = "relative";
-                        previewWrapper.style.display = "inline-block";
-                        previewWrapper.classList.add("image-preview-container");
-                        console.log("created wrapper ");
-                        const preview = document.createElement("img");
-                        preview.src = base64;
-                        preview.classList.add("image-preview");
-
-                        const removeX = document.createElement("button");
-                        removeX.innerText = "X";
-                        removeX.style.display = "inline-block";
-                        removeX.classList.add("image-remove-btn");
-
-                        removeX.addEventListener("click", (e) => {
-                            e.preventDefault();
-                            previewWrapper.remove();
-                            const newFiles = files.filter((_, i) => i !== index);
-                            newFiles.forEach(f => dt.items.add(f));
-                            (fieldEl as HTMLInputElement).files = dt.files;
+                    const removeBtn = document.createElement("button");
+                    removeBtn.innerText="X";
+                    removeBtn.classList.add("image-remove-btn");
+                    removeBtn.onclick=(e) => {
+                        e.preventDefault();
+                        base64Images.splice(index, 1);
+                        renderPreviews();
+                        const input = fieldEl as HTMLInputElement;
+                        const dt = new DataTransfer();
+                        const currentFiles = Array.from(input.files || []);
+                        currentFiles.forEach((file, i) => {
+                            if(i!==index) {dt.items.add(file);}
                         });
-
-                        previewWrapper.appendChild(preview);
-                        previewWrapper.appendChild(removeX);
-                        previewContainer.appendChild(previewWrapper);
-
-                        fieldDef.value = base64Images;
+                        input.files=dt.files;
+                        fieldDef.value = [...base64Images];
+                        (fieldEl as any)._onChange?.();
                     };
 
+                    wrapper.append(img, removeBtn);
+                    previewContainer.appendChild(wrapper);
+                });
+            };
+
+            fieldEl.addEventListener("change", (e) => {
+                base64Images.length = 0;
+                previewContainer.innerHTML = "";
+
+                const files = Array.from((e.target as HTMLInputElement).files || []);
+                const dt = new DataTransfer();
+
+                files.forEach((file, index) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const base64 = reader.result as string;
+                        base64Images.push(base64);
+                        fieldDef.value = [...base64Images];
+                        renderPreviews();
+                        (fieldEl as any)._onChange?.();
+                    };
                     reader.readAsDataURL(file);
                 });
             });
+
+            (fieldEl as any).getImages = () => base64Images;
 
             fieldContainer.appendChild(fieldEl);
             fieldContainer.appendChild(previewContainer);
             break;
         }
+
 
         default:
             Logger.logWarning(`Unrecognized field type '${fieldDef.type}' for field '${fieldDef.id}'`, "renderFormEngine");
@@ -260,10 +256,6 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             fieldEl.setAttribute("type", "text");
             fieldEl.id = fieldDef.id;
     }
-
-
-
-
     if (fieldDef.label) {
 
         const labelEl = document.createElement("label");
@@ -280,6 +272,9 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
         } else {
             fieldContainer.appendChild(labelEl);
         }
+    }
+    if (fieldDef.placeholder && ("placeholder" in fieldEl)) {
+        (fieldEl as HTMLInputElement | HTMLTextAreaElement).placeholder = fieldDef.placeholder;
     }
 
     if (fieldDef.note && fieldDef.notePosition === "above") {

@@ -31,7 +31,7 @@ function hideField(fieldId: string): void {
     }
     if (fieldEl.style.display == "none") return;
     fieldEl.style.display = "none";
-    //new
+
     const input = fieldEl.querySelector("input, select, textarea") as HTMLInputElement | HTMLSelectElement | null;
     if (input) {
         if (input.type === "checkbox") input.checked = false;
@@ -48,46 +48,52 @@ function hideField(fieldId: string): void {
             const input = document.querySelector(`#${fieldId}`) as HTMLElement;
             input?.dispatchEvent(new Event("input", { bubbles: true }));
         }
-
     }
 }
 /**
- * Evaluates conditional triggers defined in the parsed schema based on current form data.
- * Dynamically shows or hides fields depending on the matched trigger conditions.
+ * Updates field visibility based on triggers in the schema and current form values.
  *
- * @param parsedSchema - The parsed schema object containing all field definitions and triggers.
- * @param currentFormData - The current state of form data (field values).
- * @returns A new ParsedSchema object with updated field visibility states.
+ * If a trigger matches the current value, its show/hide rules are applied.
+ * If no trigger matches, fallback rules hide `showFields` (unless already shown)
+ * and show `hideFields` (unless already hidden).This avoids conflicts when
+ * multiple fields control the same target.
+ *
+ * @param parsedSchema - Parsed schema with field definitions and triggers.
+ * @param currentFormData - Current form data (fieldId → value).
+ * @returns Updated schema (unchanged fields, used for consistency).
  */
 export function evaluateConditions(
     parsedSchema: ParsedSchema,
     currentFormData: Record<string, any>
 ): ParsedSchema {
-    const updatedFields: FieldDefinition[] = parsedSchema.fields.map(field => {
-
-        if (!field.triggers || field.triggers.length === 0) return field;
-
+    const fieldsToShow = new Set<string>();
+    const fieldsToHide = new Set<string>();
+    parsedSchema.fields.forEach(field => {
+        if (!field.triggers?.length) return;
         const currentValue = currentFormData[field.id];
-        let matchedTrigger = field.triggers.find(trigger => {
-            const expectedValues = Array.isArray(trigger.value)
-                ? trigger.value
-                : [trigger.value];
-            return expectedValues.includes(currentValue);
+        const matchedTrigger = field.triggers.find(trigger => {
+            const expected = Array.isArray(trigger.value) ? trigger.value : [trigger.value];
+            return expected.map(String).includes(String(currentValue));
         });
-
         if (matchedTrigger) {
-            // If there is a matching trigger → apply its show/hide rules
-            matchedTrigger.showFields?.forEach(showField);
-            matchedTrigger.hideFields?.forEach(hideField);
+            matchedTrigger.showFields?.forEach(f => fieldsToShow.add(f));
+            matchedTrigger.hideFields?.forEach(f => fieldsToHide.add(f));
         } else {
-            // If no trigger matched → hide all fields that any trigger would show
-            field.triggers.forEach(trigger => {
-                trigger.showFields?.forEach(hideField);
-                trigger.hideFields?.forEach(showField);
+        //only applying hides if no one else claimed to show it
+        field.triggers.forEach(trigger => {
+            trigger.showFields?.forEach(f => {
+                if (!fieldsToShow.has(f)) fieldsToHide.add(f);
             });
-        }
-        return field;
-    });
+            trigger.hideFields?.forEach(f => {
+                if (!fieldsToHide.has(f)) fieldsToShow.add(f);
+            });
+        });
+    }
 
-    return { ...parsedSchema, fields: updatedFields };
+});
+    // remove conflicts
+    fieldsToShow.forEach(f => fieldsToHide.delete(f));
+    fieldsToShow.forEach(showField);
+    fieldsToHide.forEach(hideField);
+    return parsedSchema;
 }

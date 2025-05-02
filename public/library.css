@@ -136,6 +136,12 @@ section {
     flex: 1;
     padding-top: 18px;
 }
+.progress-ellipsis {
+    padding: 0 0.5rem;
+    font-size: 1.2rem;
+    color: #999;
+    user-select: none;
+}
 
 .progress-step {
     width: 24px;
@@ -304,6 +310,10 @@ select:focus {
 .dropdown-option:hover {
     background-color: #f0f0f0;
 }
+.custom-dropdown .dropdown-option.active {
+    background-color: #eee;
+    cursor: pointer;
+}
 
 .no-match {
     color: #999;
@@ -374,11 +384,28 @@ select:focus {
     display: flex;
     justify-content: center;
     margin-top: 2rem;
+    position: relative;
 }
+
 input[type="radio"] {
-    accent-color: #101010; /* or whatever theme color you prefer */
-    background-color: #fff; /* optional, fixes appearance on Firefox */
+    accent-color: #101010;
+    background-color: #fff;
 }
 input[type="checkbox"] {
     accent-color: #151515;
+}
+.form-section {
+    border-top: 1px solid #ccc;
+    margin-top: 2rem;
+    padding-top: 1rem;
+}
+.form-section:first-of-type {
+    border-top: none;
+    margin-top: 0;
+    padding-top: 0;
+}
+.form-section h3 {
+    font-size: 1.25rem;
+    margin-bottom: 1rem;
+    color: #333;
 }

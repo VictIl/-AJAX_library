@@ -1,0 +1,11 @@
+{
+  "entryPoints": ["src/typedoc-entry.ts"],
+  "out": "docs",
+  "plugin": ["typedoc-plugin-mermaid"],
+  "readme": "docs/architecture.md",
+  "includeVersion": true,
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeProtected": true,
+  "categorizeByGroup": false
+}

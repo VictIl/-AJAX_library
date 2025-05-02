@@ -310,16 +310,20 @@ import {Logger} from "./logger";
         }, 300);
     }
     /**
-     * Fetches autocomplete suggestions for a text input based on user input and optional parent field value.
-     * Displays a loading indicator while fetching, shows a fallback message if no matches are found,
-     * and clears the internal saved value if suggestions cannot be loaded.
-     * Dynamically replaces '{{value}}' and (if defined) '{{parentValue}}' placeholders in the endpoint URL.
+     * Fetches autocomplete suggestions from an endpoint and displays them as a custom dropdown.
      *
-     * @param endpointTemplate - URL template containing '{{value}}' (and optionally '{{parentValue}}') placeholders.
-     * @param input - The current user input value typed by the user.
-     * @param fieldId - The ID of the field to update with new suggestions.
-     * @param formEl - Reference to the parent form element containing the field.
-     * @param parentValue - Optional value of the parent field (dependsOn), if applicable.
+     * - Dynamically inserts `{{value}}` and `{{parentValue}}` into the endpoint URL.
+     * - Shows a loading message while fetching data.
+     * - Falls back to static `options` if AJAX fails.
+     * - Displays a dropdown under the input with clickable options.
+     * - Enables ArrowUp/ArrowDown/Enter navigation within the suggestions.
+     * - Prevents global navigation while dropdown is active.
+     *
+     * @param endpointTemplate - API endpoint template with placeholders (e.g. "/api?q={{value}}").
+     * @param input - The current input string typed by the user.
+     * @param fieldId - Field identifier.
+     * @param formEl - Root form element containing the field.
+     * @param parentValue - Optional value of the parent field if using `dependsOn`.
      */
     static async fetchSuggestions(endpointTemplate: string, input: string, fieldId: string, formEl: HTMLElement,parentValue?:string): Promise<void> {
         const inputEl = formEl.querySelector(`#${fieldId}`) as HTMLInputElement;
@@ -348,7 +352,7 @@ import {Logger} from "./logger";
         if (!endpoint) return;
 
         if (this.debounceMap[fieldId]) clearTimeout(this.debounceMap[fieldId]);
-
+        let activeIndex = -1; //new
         this.debounceMap[fieldId] = setTimeout(async () => {
             if (!document.body.contains(formEl)) return;   //new, in case user navigated away
             let suggestions: string[] = [];
@@ -448,6 +452,31 @@ import {Logger} from "./logger";
 
                     };
                 });
+
+                if (inputEl) {
+                    inputEl.onkeydown = null;
+                    inputEl.onkeydown = (e) => {
+                        const dropdown = formEl.querySelector(`.custom-dropdown[data-for="${fieldId}"]`) as HTMLDivElement;
+                        const optionsEls = dropdown?.querySelectorAll('.dropdown-option') as NodeListOf<HTMLElement>;
+                        if (!optionsEls?.length) return;
+
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            activeIndex = (activeIndex + 1) % optionsEls.length;
+                            AJAXHandler.highlightOption(activeIndex, optionsEls);
+                        } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            activeIndex = (activeIndex - 1 + optionsEls.length) % optionsEls.length;
+                            AJAXHandler.highlightOption(activeIndex, optionsEls);
+                        } else if (e.key === 'Enter' && activeIndex >= 0) {
+                            e.preventDefault();
+                            const selected = optionsEls[activeIndex];
+                            if (selected) selected.dispatchEvent(new MouseEvent("click"));
+                        }
+                    };
+
+                }
+
             }
         }, 300);
 
@@ -474,6 +503,16 @@ import {Logger} from "./logger";
         }
     }
     /**
+     * Highlights the currently active option in the autocomplete dropdown.
+     * @param index - The index of the option to highlight.
+     * @param optionsEls - A NodeList of all option elements in the dropdown.
+     */
+    private static highlightOption(index: number, optionsEls: NodeListOf<HTMLElement>) {
+        optionsEls.forEach((el, i) => {
+            el.classList.toggle('active', i === index);
+        });
+    }
+    /**
      * Internally used to apply a timeout to a fetch request.
      * @param url - The URL to fetch.
      * @param options - Fetch options.
@@ -489,5 +528,4 @@ import {Logger} from "./logger";
             timeoutPromise
         ]) as Promise<Response>;
     }
-
 }

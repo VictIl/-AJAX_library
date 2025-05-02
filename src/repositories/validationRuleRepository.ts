@@ -1,27 +1,41 @@
-// repositories/validationRuleRepository.ts
-
 import {FieldDefinition, ValidationResult} from "../types";
-
+/**
+ * Type alias for validation functions used in form fields.
+ */
 export type ValidationRuleFunction = (value: any, params?: any, field?: FieldDefinition) => ValidationResult;
-
-
+/**
+ * Internal registry of all validation rules by name.
+ */
 const validationRulesRegistry: { [ruleName: string]: ValidationRuleFunction } = {};
-
+/**
+ * Registers a custom validation rule.
+ */
 export function registerValidationRule(ruleName: string, ruleFn: ValidationRuleFunction): void {
     if (!validationRulesRegistry[ruleName]) validationRulesRegistry[ruleName] = ruleFn;
-
 }
-
-
+/**
+ * Retrieves a registered validation rule by name.
+ */
 export function getValidationRule(ruleName: string): ValidationRuleFunction | undefined {
     return validationRulesRegistry[ruleName] || validationRulesRegistry[ruleName.toLowerCase()];
 }
-
 function parseDate(value: any): Date | null {
     const d = new Date(value);
     return isNaN(d.getTime()) ? null : d;
 }
-
+/**
+ * Replaces an existing validation rule with a new function.
+ * Returns true if modification is successful, false if the rule does not exist.
+ */
+export function modifyValidationRule(ruleName: string, newRuleFn: ValidationRuleFunction): boolean {
+    if (validationRulesRegistry[ruleName]) {
+        validationRulesRegistry[ruleName] = newRuleFn;
+        return true;
+    } else {
+        console.warn(`Cannot modify '${ruleName}' because it is not registered.`);
+        return false;
+    }
+}
 registerValidationRule("dateBefore", (value, param: string) => {
     const inputDate = parseDate(value);
     const maxDate = parseDate(param);
@@ -112,8 +126,6 @@ registerValidationRule("strongPassword", (value: any): ValidationResult => {
     };
 });
 
-
-//QUESTIONABLE
 registerValidationRule("fileType", (value: any, params: undefined, field?: FieldDefinition): ValidationResult => {
     if (!field || !field.id) {
         return { valid: false, errorMessage: "File field is not defined." };
@@ -135,14 +147,9 @@ registerValidationRule("fileType", (value: any, params: undefined, field?: Field
 
 registerValidationRule("mustBeFromOptions", (value: any, params: undefined, field?: FieldDefinition): ValidationResult => {
 
-    if (!field || field.type !== "autocomplete") {
-        return { valid: true }; // Don't validate if not restricted
-    }
-    // const datalist = document.querySelector(`datalist#list-${field.id}`) as HTMLDataListElement;
-    // const allowed = Array.from(datalist?.options || []).map(opt => opt.value);
-
+    if (!field || field.type !== "autocomplete") {return { valid: true };}
     const dropdownEl = document.querySelector(`.custom-dropdown[data-for="${field.id}"]`) as HTMLElement;
-    if (!dropdownEl) return { valid: true }; // fail silently if dropdown is not rendered
+    if (!dropdownEl) return { valid: true };
 
     const allowed = Array.from(dropdownEl.querySelectorAll('[data-value]'))
         .map(el => (el as HTMLElement).dataset.value?.trim())
@@ -173,24 +180,11 @@ registerValidationRule("minLength", (value: any, params: { length: number; messa
     };
 });
 registerValidationRule("maxLength", (value: any, params: { length: number, message?: string }): ValidationResult => {
-    if (typeof value !== "string") value = String(value);
+    if (typeof value !== "string") value=String(value);
     const isValid = value.length <= params.length;
 
     return {
-        valid: isValid,
-        errorMessage: isValid
-            ? undefined
-            : params.message || `Must be ${params.length} characters or fewer.`,
+        valid: isValid, errorMessage: isValid ? undefined : params.message
+            || `Must be ${params.length} characters or fewer.`,
     };
 });
-
-
-export function modifyValidationRule(ruleName: string, newRuleFn: ValidationRuleFunction): boolean {
-    if (validationRulesRegistry[ruleName]) {
-        validationRulesRegistry[ruleName] = newRuleFn;
-        return true; // Modification successful
-    } else {
-        console.warn(`Cannot modify '${ruleName}' because it is not registered.`);
-        return false; // Rule does not exist
-    }
-}

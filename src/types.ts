@@ -1,4 +1,7 @@
-// src/types.ts
+/**
+ * Types and interfaces used throughout the dynamic form generation library.
+ * Defines schema structure, form options, validation models, and developer configuration interfaces.
+ */
 export interface ValidationRule {
     rule: string;
     value?: any;
@@ -9,10 +12,12 @@ export interface FieldTrigger {
     hideFields?: string[];
 }
 export interface FieldDefinition {
-    isVisible?: boolean;
+
+   // isVisible?: boolean;
     id: string;
     label?: string;
     type: string;
+    placeholder?: string;
     accept?: string; // Allowed file types (for images)
     options?: string[];
     value?: any;
@@ -43,7 +48,6 @@ export interface FormOptions {
         previous?: string;
         submit?:string;
     };
-    //saveFileInputs?: boolean; //seems not used???
     clearOnSubmit?: boolean;
 }
 

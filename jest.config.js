@@ -6,13 +6,10 @@ module.exports = {
         "\\.(css|less|scss|sass)$": "identity-obj-proxy"
     },
     transform: {
-      '^.+\\.tsx?$': 'ts-jest',
-    },
-    globals: {
-      'ts-jest': {
-        tsconfig: 'tsconfig.json',
-          isolatedModules: true,
-      },
+        '^.+\\.tsx?$': ['ts-jest', {
+            tsconfig: 'tsconfig.json',
+            isolatedModules: true
+        }]
     },
     testMatch: ['**/tests/jest/**/*.test.ts']
 };

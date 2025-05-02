@@ -6,5 +6,12 @@
   },
   "include": [
     "tests/jest/**/*.test.ts"
+  ],
+  "exclude": [
+    "tests/selenium",
+    "wdio.conf.js",
+    "testing_app",
+    "dist",
+    "node_modules"
   ]
 }

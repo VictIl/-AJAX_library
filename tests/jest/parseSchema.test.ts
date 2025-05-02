@@ -9,7 +9,6 @@ describe("parseSchema", () => {
 
         expect(schema.fields.length).toBe(1);
         expect(schema.fields[0].id).toBe("email");
-        expect(schema.fields[0].isVisible).toBe(true);
     });
 
     it("skips fields with missing id/type", () => {

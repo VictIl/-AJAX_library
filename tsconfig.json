@@ -114,7 +114,7 @@
   "exclude": [
     "tests/selenium",
     "tests/jest/**/*.test.ts",
-    "wdio.conf.ts",
+    "wdio.conf.js",
     "testing_app",
     "dist",
     "node_modules"

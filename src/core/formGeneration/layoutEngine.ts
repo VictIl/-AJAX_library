@@ -51,6 +51,8 @@ export class LayoutRenderer {
                 const heading = document.createElement("h3");
                 heading.innerText = section.title;
                 sectionEl.appendChild(heading);
+                sectionEl.classList.add("form-section");
+
             }
 
             const row = document.createElement("div");
@@ -62,7 +64,6 @@ export class LayoutRenderer {
 
                 col.fields.forEach((fieldId) => {
                     const container = document.createElement("div");
-                    //container.classList.add("field-wrapper");
                     const isCheckbox = this.allFieldDefs?.find(def => def.id === fieldId)?.type === "checkbox";
                     container.classList.add(isCheckbox ? "inline-checkbox-wrapper" : "field-wrapper");
 
@@ -120,7 +121,6 @@ export class LayoutRenderer {
             this.stepWrappers.forEach((step, i) => {
                 step.style.display = i === index ? "block" : "none";
             });
-            /// pasted
             const stepCircles = this.formEl.querySelectorAll(".progress-step");
             stepCircles.forEach((circle, i) => {
                 circle.classList.remove("active", "completed");
@@ -162,17 +162,6 @@ export class LayoutRenderer {
             this.devSubmitBtn = this.formEl.querySelector("button[type='submit']");
             if (this.devSubmitBtn) {
                 this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
-
-                // this.devSubmitBtn.onclick = (e) => {
-                //     e.preventDefault();
-                //     console.log("IN LAYOUT GENERATOR");
-                //     if (this.currentStep !== this.stepWrappers.length - 1) return;
-                //
-                //     const currentStepEl = this.stepWrappers[this.currentStep];
-                //     if (!validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!)) return;
-                //
-                //     this.formEl.dispatchEvent(new Event("submit"));
-                // };
             } else {
                 Logger.logWarning("Submit button not found in form");
             }
@@ -180,6 +169,10 @@ export class LayoutRenderer {
 
         return this.fieldMap;
     }
+    /**
+     * Renders the full progress bar with one circle per step and connectors between them.
+     * Highlights the current step and allows clicking to jump between steps with validation.
+     */
     private renderProgressBar() {
         const wrapper = document.createElement("div");
         wrapper.classList.add("progress-bar-container");
@@ -223,7 +216,6 @@ export class LayoutRenderer {
 
             });
         });
-
         this.formEl.insertBefore(wrapper, this.formEl.firstChild);
     }
     /**
@@ -232,9 +224,11 @@ export class LayoutRenderer {
      */
     private updateButtons = () => {
         if (!this.formOptions?.useSteps || !this.stepWrappers.length) return;
+        const prevBtn = this.formEl.querySelector(".step-prev-button") as HTMLButtonElement;
+        const nextBtn = this.formEl.querySelector(".step-next-button") as HTMLButtonElement;
 
-        const prevBtn = this.formEl.querySelector(".step-nav button:nth-child(1)") as HTMLButtonElement;
-        const nextBtn = this.formEl.querySelector(".step-nav button:nth-child(2)") as HTMLButtonElement;
+        // const prevBtn = this.formEl.querySelector(".step-nav button:nth-child(1)") as HTMLButtonElement;
+        // const nextBtn = this.formEl.querySelector(".step-nav button:nth-child(2)") as HTMLButtonElement;
 
         if (!prevBtn || !nextBtn) return;
 
@@ -243,8 +237,13 @@ export class LayoutRenderer {
         nextBtn.style.display = this.currentStep < this.stepWrappers.length - 1 ? "inline-block" : "none";
 
         if (this.devSubmitBtn) {
-            this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
+            if (this.currentStep === this.stepWrappers.length - 1) {
+                this.devSubmitBtn.style.removeProperty("display");
+            } else {
+                this.devSubmitBtn.style.display = "none";
+            }
         }
+
     };
     /**
      * Creates "Previous" and "Next" step navigation buttons.
@@ -284,8 +283,25 @@ export class LayoutRenderer {
                 this.updateButtons();
             }
         };
-        navContainer.appendChild(prevBtn);
-        navContainer.appendChild(nextBtn);
+        // navContainer.appendChild(prevBtn);
+        // navContainer.appendChild(nextBtn);
+        const leftWrapper = document.createElement("div");
+        leftWrapper.style.flex = "1";
+        leftWrapper.appendChild(prevBtn);
+
+        const rightWrapper = document.createElement("div");
+        rightWrapper.style.display = "flex";
+        rightWrapper.style.gap = "1rem";
+        rightWrapper.appendChild(nextBtn);
+
+        navContainer.style.display = "flex";
+        navContainer.style.alignItems = "center";
+        navContainer.style.marginTop = "2rem";
+        prevBtn.classList.add("step-prev-button");
+        nextBtn.classList.add("step-next-button");
+        navContainer.appendChild(leftWrapper);
+        navContainer.appendChild(rightWrapper);
+
         this.formEl.appendChild(navContainer);
         this.updateButtons();
     }

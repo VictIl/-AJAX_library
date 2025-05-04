@@ -1,8 +1,8 @@
-import { StateManager } from "./stateManagment/stateManager";
+import { StateManager } from "./stateManagement/stateManager";
 import { DefaultLocalRepository } from "./repositories/defaultLocalRepository";
 import { ParsedSchema,LibraryConfig } from "./types";
-import { FormGenerator } from "./core/formGeneration/formGenerator";
-import { parseSchema } from "./core/schemaParser/parseSchema";
+import { FormGenerator } from "./core/engine/formGenerator";
+import { parseSchema } from "./core/parser/parseSchema";
 import { Logger } from "./formProcessing/logger";
 import { registerValidationRule,modifyValidationRule } from "./repositories/validationRuleRepository";
 import {AJAXHandler} from "./formProcessing/ajaxHandler";
@@ -46,15 +46,24 @@ export class FormLibrary {
     static parseSchema = parseSchema;
     static registerValidationRule = registerValidationRule;
     static modifyValidationRule=modifyValidationRule;
+
     /**
-     * Generates a fully functional form based on the provided schema and optional initial form data.
-     * If `init()` has not been called yet, a fallback default configuration will be applied.
+     * Generates a full-featured HTML form from a parsed schema.
      *
-     * @param schema - The parsed form schema containing layout, fields, and options.
-     * @param formData - Optional object containing prefilled values for the form.
-     * @returns An HTMLFormElement with full validation, layout, and state-saving behavior.
+     * If `FormLibrary.init()` was not already called, a silent fallback init will run first.
+     *
+     * @param schema    The parsed JSON schema (layout, fields, validation rules).
+     * @param formData  Initial values to prefill into each field (object map).
+     * @param overrides Optional callbacks:
+     *   - `onFieldChange(data, fieldId)`: invoked whenever a field’s value changes,
+     *       receives a shallow copy of all formData plus the changed field’s id.
+     *
+     * @returns An HTMLElement containing the generated `<form>` with
+     *   built-in validation, event wiring, and state-saving behavior.
      */
-    static generateForm(schema: ParsedSchema, formData: Record<string, any>): HTMLElement {
+    static generateForm(schema: ParsedSchema, formData: Record<string, any>,overrides?: {
+        onFieldChange?: (data: Record<string, any>, changedFieldId: string) => void;
+    }): HTMLElement {
         // fallback if dev forgot to call init()
         if (!this._isInitialized) {
             console.warn("[FormLibrary] No init() config found. Applying default config.");
@@ -69,7 +78,8 @@ export class FormLibrary {
         const generator = new FormGenerator(schema, formData, {
             loggingEnabled: this._config.loggingEnabled,
             developerErrorCallback: this._config.developerErrorCallback,
-            stateManager: this._stateManager
+            stateManager: this._stateManager,
+            onFieldChange: overrides?.onFieldChange
         });
         return generator.generate();
     }

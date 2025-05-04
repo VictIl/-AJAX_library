@@ -64,22 +64,6 @@ import {Logger} from "./logger";
         }
     }
 
-    // static async fetchData(url: string): Promise<any> {
-    //     try {
-    //         const res = await fetch(url, {
-    //             method: "GET",
-    //             headers: this.globalHeaders
-    //         });
-    //         if (!res.ok) {
-    //             Logger.logError(`GET ${url} failed with status ${res.status}`, "AJAXHandler");
-    //             return null;
-    //         }
-    //         return await res.json();
-    //     } catch (err) {
-    //         Logger.logError("AJAX GET Error", "AJAXHandler", err);
-    //         return null;
-    //     }
-    // }
     /**
      * Sends a POST request for asynchronous field validation.
      * @param endpoint - Validation API endpoint.
@@ -120,7 +104,6 @@ import {Logger} from "./logger";
         let lastError;
         for (let i = 0; i <= retries; i++) {
             try {
-                //return await fetch(url, options);
                 return await this.fetchWithTimeout(url, options);
             } catch (err) {
                 lastError = err;
@@ -352,9 +335,9 @@ import {Logger} from "./logger";
         if (!endpoint) return;
 
         if (this.debounceMap[fieldId]) clearTimeout(this.debounceMap[fieldId]);
-        let activeIndex = -1; //new
+        let activeIndex = -1;
         this.debounceMap[fieldId] = setTimeout(async () => {
-            if (!document.body.contains(formEl)) return;   //new, in case user navigated away
+            if (!document.body.contains(formEl)) return;
             let suggestions: string[] = [];
 
             try {
@@ -389,12 +372,9 @@ import {Logger} from "./logger";
                     suggestions = [];
                 }
             }
-            //const inputEl = formEl.querySelector(`#${fieldId}`) as HTMLInputElement;
             if (!inputEl) return;
 
-            //new
             if (document.activeElement !== inputEl) {
-                console.log(`[SKIP] Field ${fieldId} is not focused, not showing dropdown`);//delete
                 return;
             }
 
@@ -407,11 +387,10 @@ import {Logger} from "./logger";
 
                 setupDropdownAutoClose(dropdown, inputEl);
             }
-            //new
             if (!dropdown.parentElement || dropdown.parentElement !== inputEl.parentElement) {
                 inputEl.parentElement?.appendChild(dropdown);
             }
-//
+
             dropdown.style.position = "absolute";
             dropdown.style.top = `${inputEl.offsetTop + inputEl.offsetHeight}px`;
             dropdown.style.left = `${inputEl.offsetLeft}px`;
@@ -444,7 +423,6 @@ import {Logger} from "./logger";
                     dropdown.appendChild(item);
                     item.onclick = () => {
                         inputEl.value = option;
-                       // inputEl.dispatchEvent(new Event("input", { bubbles: true }));
                         const updateFn = (formEl as any).__fieldUpdateMap?.[fieldId];
                         if (typeof updateFn === "function") updateFn();
                         dropdown.style.display = "none";

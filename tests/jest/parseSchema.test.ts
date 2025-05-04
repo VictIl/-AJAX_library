@@ -1,4 +1,4 @@
-import { parseSchema } from "../../src/core/schemaParser/parseSchema";
+import { parseSchema } from "../../src/core/parser/parseSchema";
 
 describe("parseSchema", () => {
     it("parses valid config", () => {

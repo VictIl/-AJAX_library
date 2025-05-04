@@ -1,5 +1,6 @@
-import {FieldDefinition, FormOptions} from "../types";
-import {Logger} from "../formProcessing/logger";
+import {FieldDefinition, FormOptions} from "../../types";
+import {Logger} from "../../formProcessing/logger";
+
 /**
  * @returns A newly created HTMLFormElement with `noValidate` set to true.
  */
@@ -18,7 +19,6 @@ export function createFormElement(): HTMLFormElement {
 export function createSubmitButton(options?: FormOptions, formId?: string): HTMLButtonElement {
     const submit = document.createElement("button");
     submit.type = "submit";
-    //submit.id = "submit-btn";
     submit.id = formId ? `submit-btn-${formId}` : "submit-btn";
     submit.innerText = options?.buttonLabels?.submit || "Submit";
     submit.className = "submit-button";
@@ -35,7 +35,6 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     const fieldContainer = document.createElement("div");
     fieldContainer.id = `container-${fieldDef.id}`;
 
-    //new
     const errorContainer = document.createElement("div");
     errorContainer.id = `error-${fieldDef.id}`;
     errorContainer.classList.add("error-message");
@@ -45,6 +44,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
     switch (fieldDef.type) {
         case "email":
         case "date":
+        case "number":
         case "text":
             fieldEl = document.createElement("input");
             fieldEl.setAttribute("type", fieldDef.type);
@@ -138,10 +138,9 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
                 const placeholder = document.createElement("input");
                 placeholder.type = "radio";
                 placeholder.name = fieldDef.id;
-                placeholder.style.display = "none"; // invisible dummy
+                placeholder.style.display = "none";
                 fieldEl.appendChild(placeholder);
 
-                //Logger.logInfo("Radio field '${fieldDef.id}' has no static options. Waiting for AJAX., "renderFormEngine");
             } else {
                 Logger.logWarning("Radio field has no options.");
             }
@@ -150,7 +149,6 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             const ta = document.createElement("textarea");
             ta.id = fieldDef.id;
             ta.classList.add("textarea-input");
-            // give it some visible height:
             ta.rows = 4;
             fieldEl = ta;
             break;
@@ -283,8 +281,7 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
         noteDiv.innerText = fieldDef.note;
         fieldContainer.appendChild(noteDiv);
     }
-    if (fieldDef.note/* && fieldDef.notePosition === "help-icon"*/) {
-
+    if (fieldDef.note) {
         const helpIcon = document.createElement("span");
         helpIcon.classList.add("help-icon");
         helpIcon.innerText = "?";

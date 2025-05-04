@@ -54,6 +54,13 @@ export class LayoutRenderer {
                 sectionEl.classList.add("form-section");
 
             }
+            if (section.description) {
+                const text = document.createElement("p");
+                text.innerText = section.description;
+                sectionEl.appendChild(text);
+                sectionEl.classList.add("form-section");
+
+            }
 
             const row = document.createElement("div");
             row.classList.add("layout-row");
@@ -92,6 +99,14 @@ export class LayoutRenderer {
             const stepEl = document.createElement("section");
             stepEl.classList.add("form-step");
             stepEl.dataset.stepIndex = String(index);
+
+            if (stepBlock.description) {
+                const desc = document.createElement("p");
+                desc.innerText = stepBlock.description;
+                stepEl.appendChild(desc);
+                stepEl.classList.add("form-section");
+            }
+
             if (index !== 0) stepEl.style.display = "none";
 
             const row = document.createElement("div");
@@ -102,7 +117,6 @@ export class LayoutRenderer {
                 colEl.classList.add("layout-column");
                 col.fields.forEach((fieldId) => {
                     const wrapper = document.createElement("div");
-                   // wrapper.classList.add("field-wrapper");
                     const isCheckbox = this.allFieldDefs?.find(def => def.id === fieldId)?.type === "checkbox";
                     wrapper.classList.add(isCheckbox ? "inline-checkbox-wrapper" : "field-wrapper");
                     wrapper.id = `container-${fieldId}`;
@@ -191,10 +205,10 @@ export class LayoutRenderer {
             if (i === this.currentStep) label.classList.add("active");
             label.innerText = this.layout?.[i].title || `Step ${i + 1}`;
 
+
             stepWrapper.appendChild(circle);
             stepWrapper.appendChild(label);
 
-            // Connector bar to next step
             if (i < (this.layout!.length - 1)) {
                 const connector = document.createElement("div");
                 connector.classList.add("progress-connector");
@@ -227,9 +241,6 @@ export class LayoutRenderer {
         const prevBtn = this.formEl.querySelector(".step-prev-button") as HTMLButtonElement;
         const nextBtn = this.formEl.querySelector(".step-next-button") as HTMLButtonElement;
 
-        // const prevBtn = this.formEl.querySelector(".step-nav button:nth-child(1)") as HTMLButtonElement;
-        // const nextBtn = this.formEl.querySelector(".step-nav button:nth-child(2)") as HTMLButtonElement;
-
         if (!prevBtn || !nextBtn) return;
 
         prevBtn.disabled = this.currentStep === 0;
@@ -243,7 +254,6 @@ export class LayoutRenderer {
                 this.devSubmitBtn.style.display = "none";
             }
         }
-
     };
     /**
      * Creates "Previous" and "Next" step navigation buttons.
@@ -283,8 +293,6 @@ export class LayoutRenderer {
                 this.updateButtons();
             }
         };
-        // navContainer.appendChild(prevBtn);
-        // navContainer.appendChild(nextBtn);
         const leftWrapper = document.createElement("div");
         leftWrapper.style.flex = "1";
         leftWrapper.appendChild(prevBtn);

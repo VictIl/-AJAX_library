@@ -1,4 +1,4 @@
-import { ParsedSchema, FieldDefinition } from "../types";
+import { ParsedSchema, FieldDefinition } from "../../types";
 /**
  * Shows a specific form field container based on its field ID.
  * Safely checks for DOM existence and prevents redundant operations.
@@ -91,7 +91,7 @@ export function evaluateConditions(
     }
 
 });
-    // remove conflicts
+    // removing conflicts
     fieldsToShow.forEach(f => fieldsToHide.delete(f));
     fieldsToShow.forEach(showField);
     fieldsToHide.forEach(hideField);

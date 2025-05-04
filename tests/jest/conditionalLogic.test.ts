@@ -1,4 +1,4 @@
-import { evaluateConditions } from "../../src/core/conditionalLogicHandler";
+import { evaluateConditions } from "../../src/core/engine/conditionalLogicHandler";
 import { ParsedSchema } from "../../src/types";
 
 describe("evaluateConditions", () => {

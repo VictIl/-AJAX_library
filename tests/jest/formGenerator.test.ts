@@ -1,4 +1,4 @@
-import { FormGenerator } from "../../src/core/formGeneration/formGenerator";
+import { FormGenerator } from "../../src/core/engine/formGenerator";
 
 describe("FormGenerator", () => {
     beforeEach(() => {
@@ -8,7 +8,6 @@ describe("FormGenerator", () => {
     it("generates form with expected input field", () => {
         const schema = {
             formId: "test-form",
-            layout: [],
             formOptions: {},
             fields: [
                 {
@@ -31,7 +30,6 @@ describe("FormGenerator", () => {
     it("attaches formId as a class", () => {
         const schema = {
             formId: "custom-form-id",
-            layout: [],
             formOptions: { template: "classic" },
             fields: []
         };

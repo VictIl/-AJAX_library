@@ -1,8 +1,8 @@
 import '../public/library.css';
 import '../public/template-classic.css';
 import '../public/template-minimalistic.css';
-import "./core/schemaParser/parseSchema";
-import "./core/formGeneration/formGenerator";
+import "./core/parser/parseSchema";
+import "./core/engine/formGenerator";
 
 //required for use
 export  {FormLibrary} from "./formLibrary";
@@ -10,7 +10,7 @@ export  {FormLibrary} from "./formLibrary";
 export { mountForm } from "./frameworkAdapters/general/mountForm";
 
 //required for custom adjustments
-export {StateManager} from "./stateManagment/stateManager";
+export {StateManager} from "./stateManagement/stateManager";
 export {DefaultLocalRepository} from "./repositories/defaultLocalRepository";
 export {SessionStorageRepository} from "./repositories/sessionStorageRepository";
 export {NoStateRepository} from "./repositories/noStateRepository";

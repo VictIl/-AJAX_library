@@ -51,20 +51,31 @@ export class ErrorHandler {
      * @param message - Error message to display in the banner.
      */
     showFormError(message: string) {
-        let banner = this.formEl.querySelector(".form-error-banner");
+        let banner = this.formEl.querySelector(".form-banner");
         if (!banner) {
             banner = document.createElement("div");
-            banner.classList.add("form-error-banner");
-            this.formEl.insertBefore(banner, this.formEl.firstChild);
+            banner.classList.add("form-banner");
+            const progressBar = this.formEl.querySelector(".progress-bar-container");
+            if (progressBar) {
+                progressBar.insertAdjacentElement("afterend", banner);
+            } else {
+                this.formEl.insertBefore(banner, this.formEl.firstChild);
+            }
         }
+
+        banner.classList.remove("success");
+        banner.classList.remove("success", "failure");
+        banner.classList.add("visible", "failure");
         banner.textContent = message;
-        banner.classList.add("visible");
+        setTimeout(() => {
+            banner.classList.remove("visible", "failure");
+        }, 5000);
     }
     /**
      * Clears the global form-level error banner if present.
      */
     clearFormError() {
-        const banner = this.formEl.querySelector(".form-error-banner");
+        const banner = this.formEl.querySelector(".form-banner");
         if (banner) {
             banner.textContent = "";
             banner.classList.remove("visible");

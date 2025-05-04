@@ -1,89 +1,4 @@
 import type { LoggerConfig } from "../types";
-//
-// export class Logger {
-//     private static _config: LoggerConfig = {};
-//     // private deferredLogs: (() => void)[] = [];
-//     // private isConfigured: boolean = false;
-//
-//     static configure(config: LoggerConfig) {
-//         Logger._config = config;
-//     }
-//     static logInfo(message: string, context?: string): void {
-//         if (!Logger._config.loggingEnabled) return;
-//         const prefix = Logger._config.formId ? `[${Logger._config.formId}] ` : "";
-//         const logMessage = `${prefix}[INFO] ${context ? `[${context}] ` : ""}${message}`;
-//         console.info(logMessage);
-//         Logger.storeLog(logMessage);
-//     }
-//
-//     static logWarning(message: string, context?: string): void {
-//         if (!Logger._config.loggingEnabled) return;
-//         const prefix = Logger._config.formId ? `[${Logger._config.formId}] ` : "";
-//         const logMessage = `${prefix}[WARNING] ${context ? `[${context}] ` : ""}${message}`;
-//         console.warn(logMessage);
-//         Logger.storeLog(logMessage);
-//
-//         if (Logger._config.forwardWarningsAsErrors) {
-//             Logger.callDevCallback(new Error(logMessage));
-//         }
-//     }
-//
-//     static logError(message: string, context?: string, error?: any): void {
-//         if (!Logger._config.loggingEnabled) return;
-//         const prefix = Logger._config.formId ? `[${Logger._config.formId}] ` : "";
-//         const logMessage = `${prefix}[ERROR] ${context ? `[${context}] ` : ""}${message}`;
-//         console.error(logMessage);
-//         if (error) console.error(error);
-//         Logger.storeLog(logMessage);
-//
-//         const toSend = error instanceof Error ? error : new Error(logMessage);
-//         Logger.callDevCallback(toSend);
-//     }
-//     private static callDevCallback(err: Error) {
-//
-//         const callback = Logger._config.developerErrorCallback;
-//         if (callback && typeof callback === "function") {
-//             callback(err);
-//         }
-//     }
-//
-//     // static deferLog(logFn: () => void) {
-//     //     if (isConfigured) {
-//     //         logFn();
-//     //     } else {
-//     //         deferredLogs.push(logFn);
-//     //     }
-//     // }
-//
-//     static sendToServer(level: string, message: string, context?: string) {
-//         if (!Logger._config.loggingEnabled) return;
-//         if (typeof window !== "undefined") {
-//             fetch("/api/logs", {
-//                 method: "POST",
-//                 body: JSON.stringify({ formId: Logger._config.formId || "global", level, message, context }),
-//                 headers: { "Content-Type": "application/json" }
-//             }).catch((err) => console.error("Failed to send logs", err));
-//         }
-//     }
-//
-//     static storeLog(message: string) {
-//         if (!Logger._config.loggingEnabled) return;
-//
-//         if (typeof window === "undefined") {
-//
-//             import("fs").then((fs) => {
-//                 fs.appendFileSync("logs.txt", message + "\n");
-//             }).catch(() => console.warn("FS module not available"));
-//         } else {
-//             const formId = Logger._config.formId || "global";
-//             const key = `logs-${formId}`;
-//             const logs = JSON.parse(localStorage.getItem(key) || "[]");
-//             logs.push(message);
-//             localStorage.setItem(key, JSON.stringify(logs));
-//         }
-//     }
-// }
-
 /**
  * Logger - Centralized logging utility for dynamic-form-library.
  *
@@ -168,6 +83,11 @@ export class Logger {
         });
     }
 
+    /**
+     * Safely invokes the developer-provided error callback, if configured.
+     *
+     * @param err - The `Error` instance to pass to the callback.
+     */
     private static callDevCallback(err: Error) {
         const callback = Logger.config.developerErrorCallback;
         if (callback && typeof callback === "function") {
@@ -175,25 +95,13 @@ export class Logger {
         }
     }
 
-    static sendToServer(level: string, message: string, context?: string, formId?: string) {
-        if (!Logger.config.loggingEnabled) return;
-        if (typeof window !== "undefined") {
-            fetch("/api/logs", {
-                method: "POST",
-                body: JSON.stringify({
-                    formId: formId || "global",
-                    level,
-                    message,
-                    context,
-                }),
-                headers: { "Content-Type": "application/json" }
-            }).catch((err) => console.error("Failed to send logs", err));
-        }
-    }
-
     /**
-     * Stores the log in localStorage (in-browser) or file (Node).
-     * Useful for debugging form-specific issues after reload.
+     * Stores a log message in localStorage (browser) or a file (Node.js).
+     *
+     * Useful for debugging form-specific issues after reload or persistence.
+     *
+     * @param message - The log message to store.
+     * @param formId - Optional form ID used as a storage key suffix (defaults to "global").
      */
     static storeLog(message: string, formId?: string) {
         if (!Logger.config.loggingEnabled) return;

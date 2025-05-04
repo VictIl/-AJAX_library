@@ -18,12 +18,10 @@
     margin-right: 10px;
 }
 
-
 .template-classic .field-wrapper {
     margin-bottom: 16px;
     padding: 4px 2px;
 }
-
 
 .template-classic input,
 .template-classic select {
@@ -76,13 +74,13 @@
     color: #3d2f20;
 }
 .template-classic .progress-step.active {
-    background-color: #a0855b;
+    background: #a0855b;
     color: white;
 }
 .template-classic .progress-step.completed {
-    background-color: #f8f5f0;
+    background: #f8f5f0;
     color: #a0855b;
-    border-color: #a0855b;
+    border: 2px solid #77492d;
 }
 input,
 textarea,

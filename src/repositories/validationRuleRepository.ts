@@ -55,6 +55,16 @@ registerValidationRule("dateAfter", (value, param: string) => {
         errorMessage: valid ? undefined : `Date must be after ${param}.`
     };
 });
+registerValidationRule("dateRangeValid", (value: any): ValidationResult => {
+    if (!value?.start || !value?.end) return { valid: true };
+    const startDate = new Date(value.start);
+    const endDate = new Date(value.end);
+    const valid = startDate <= endDate;
+    return {
+        valid,
+        errorMessage: valid ? undefined : "End date must not be before start date.",
+    };
+});
 
 registerValidationRule("noFuture", (value) => {
     const inputDate = parseDate(value);
@@ -99,6 +109,7 @@ registerValidationRule("email", (value: any): ValidationResult => {
         errorMessage: isValid ? undefined : "Invalid email address.",
     };
 });
+
 registerValidationRule("required", (value: any): ValidationResult => {
     const isValid =
         (typeof value === "string" && value.trim().length > 0) ||
@@ -186,5 +197,33 @@ registerValidationRule("maxLength", (value: any, params: { length: number, messa
     return {
         valid: isValid, errorMessage: isValid ? undefined : params.message
             || `Must be ${params.length} characters or fewer.`,
+    };
+});
+registerValidationRule("numInRange", (value: unknown, params: { min?: number; max?: number; message?: string }): ValidationResult => {
+    const num = typeof value === "number" ? value : parseFloat(value as string);
+    const isValid = !isNaN(num) && (params.min === undefined || num >= params.min) &&
+        (params.max === undefined || num <= params.max);
+
+    return {
+        valid: isValid, errorMessage: isValid
+            ? undefined : params.message || `Number must be between ${params.min} and ${params.max}.`,
+    };
+});
+registerValidationRule("dateAfterField", (value, otherFieldId: string ): ValidationResult => {
+    if (!value || !otherFieldId) return { valid: true };
+
+    const form = document.querySelector("form");
+    const otherInput = form?.querySelector(`#${otherFieldId}`) as HTMLInputElement | null;
+
+    if (!otherInput || !otherInput.value) {
+        return {valid: false, errorMessage: "Start date must be selected first."
+        };
+    }
+    const current = new Date(value);
+    const other = new Date(otherInput.value);
+    const valid = current >= other;
+    return {
+        valid,
+        errorMessage: valid ? undefined : "End date must be on or after the start date.",
     };
 });

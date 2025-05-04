@@ -12,8 +12,6 @@ export interface FieldTrigger {
     hideFields?: string[];
 }
 export interface FieldDefinition {
-
-   // isVisible?: boolean;
     id: string;
     label?: string;
     type: string;
@@ -33,6 +31,7 @@ export interface FieldDefinition {
 export interface LayoutBlock {
     type: "section";
     title?: string;
+    description?:string;
     columns: {
         fields: string[];
     }[];
@@ -49,6 +48,7 @@ export interface FormOptions {
         submit?:string;
     };
     clearOnSubmit?: boolean;
+    messageOnSubmit?:string;
 }
 
 export interface ParsedSchema {

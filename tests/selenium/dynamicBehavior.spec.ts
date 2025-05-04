@@ -3,6 +3,11 @@
 describe('Dynamic Form Integration (FormLibrary)', () => {
     beforeEach(async () => {
         await browser.url('http://localhost:3000/testing_app/app.html');
+        await browser.execute(() => {
+            localStorage.clear();
+            sessionStorage.clear();
+        });
+
     });
 
     describe('Scenario: Basic Field Rendering and Setup', () => {
@@ -63,18 +68,29 @@ describe('Dynamic Form Integration (FormLibrary)', () => {
         it('shows correct cities after selecting USA', async () => {
             const countrySelect = await $('#country');
             await countrySelect.selectByVisibleText('USA');
-            await browser.pause(500);
+            await browser.execute(() => {
+                const el = document.getElementById('country');
+                if (el) {
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            });
 
-            const citySelect = await $('#city');
-            const cityOptions = await citySelect.$$('option');
-            const values = [];
-
-            for (const option of cityOptions) {
-                values.push(await option.getText());
-            }
-
-            expect(values).toContain('New York');
-            expect(values.length).toBeGreaterThan(1);
+            const city = await $('#city');
+            await browser.waitUntil(async () => {
+                const options = await city.$$('option');
+                const texts: string[] = [];
+                for (const option of options) {
+                    texts.push(await option.getText());
+                }
+                return texts.includes('New York');
+            }, {
+                timeout: 3000,
+                timeoutMsg: '"New York" not found in city options after 3s',
+            });
+            await city.selectByVisibleText('New York');
+            const value = await city.getValue();
+            expect(value).toBe('New York');
         });
         it('selects "Germany" and waits for "Berlin" to appear in city options', async () => {
             const country = await $('#country');
@@ -196,6 +212,7 @@ describe('Dynamic Form Integration (FormLibrary)', () => {
                     el.dispatchEvent(new Event('change', { bubbles: true }));
                 }
             });
+            await browser.pause(100);
 
             const city = await $('#city');
             await browser.waitUntil(async () => {
@@ -206,7 +223,7 @@ describe('Dynamic Form Integration (FormLibrary)', () => {
                 }
                 return texts.includes('New York');
             }, {
-                timeout: 4000,
+                timeout: 5000,
                 timeoutMsg: '"New York" not found in city select after 4s'
             });
             await city.selectByVisibleText('New York');

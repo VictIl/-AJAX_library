@@ -9,8 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="csrf-token" content="t3test4">
     <script type="module">
-        import { mountForm, FormLibrary } from '../dist/index.js';
-
+        import { mountForm } from '../dist/index.js';
         const formSchemaJSON = {
             formId: "formLibraryTestForm",
             formOptions: {
@@ -88,12 +87,6 @@
             ]
         };
 
-        FormLibrary.init({
-            loggingEnabled: true,
-            developerErrorCallback: (err) => console.warn("Dev caught:", err.message),
-            forwardWarningsAsErrors: true
-        });
-
         // Mock API responses
         const originalFetch = window.fetch;
         window.fetch = async (input, init) => {
@@ -150,8 +143,15 @@
         };
 
         document.addEventListener("DOMContentLoaded", () => {
-            mountForm("form-container", formSchemaJSON);
-
+            mountForm(
+                "form-container",
+                formSchemaJSON,{},
+                {
+                loggingEnabled: true,
+                developerErrorCallback: (err) => console.warn("Dev caught:", err.message),
+                forwardWarningsAsErrors: true
+                }
+            );
         });
     </script>
 </head>

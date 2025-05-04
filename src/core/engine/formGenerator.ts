@@ -1,13 +1,13 @@
 import {FieldDefinition, ParsedSchema} from "../../types";
-import {createFormElement, createFieldElement, createSubmitButton} from "../renderFormEngine";
-import { evaluateConditions } from "../conditionalLogicHandler";
+import {createFormElement, createFieldElement, createSubmitButton} from "./renderEngine";
+import { evaluateConditions } from "./conditionalLogicHandler";
 import {sanitizeInput, validateField} from "../../formProcessing/validationEngine";
 import { AJAXHandler } from "../../formProcessing/ajaxHandler";
 import { Logger } from "../../formProcessing/logger";
 import { LayoutRenderer } from "./layoutEngine";
 import {ErrorHandler} from "../../formProcessing/errorHandler";
 import '../../../public/library.css';
-import {StateManager} from "../../stateManagment/stateManager";
+import {StateManager} from "../../stateManagement/stateManager";
 import {DefaultLocalRepository} from "../../repositories/defaultLocalRepository";
 /**
  * Main class responsible for dynamically generating a form based on a parsed JSON schema.
@@ -35,6 +35,7 @@ export class FormGenerator {
             developerErrorCallback?: (err: Error) => void;
             stateManager?: StateManager;
             forwardWarningsAsErrors?: boolean;
+            onFieldChange?: (updatedData: Record<string, any>, changedFieldId: string) => void;
         }
     ) {
         this.formId = parsedSchema.formId || this.generateUUID();
@@ -58,7 +59,7 @@ export class FormGenerator {
         (this.formEl as any).__errorHandler = this.errorHandler;
 
         const stateManager = this.options?.stateManager ?? new StateManager(new DefaultLocalRepository());
-       // stateManager.clearState(this.formId); //FOR TESTING
+
         this.savedData = stateManager.loadState(this.formId) || {};
         Object.assign(this.formData, this.savedData);
         this.debouncedSave = stateManager.debouncedSave(this.formId, this.formData);
@@ -85,7 +86,7 @@ export class FormGenerator {
           this.parsedSchema.formOptions, updatedSchema.fields, this.errorHandler);
         const hasLayout = Array.isArray(this.parsedSchema.layout) && this.parsedSchema.layout.length > 0;
         if (!hasLayout) {
-            Logger.logWarning("useSteps was enabled, but no layout was provided. Falling back to flat layout.", "FormGenerator", this.formId);
+            Logger.logWarning("No layout was provided. Falling back to flat layout.", "FormGenerator", this.formId);
             this.parsedSchema.formOptions!.useSteps = false;
             this.parsedSchema.formOptions!.showProgressBar = false;
         }
@@ -117,6 +118,7 @@ export class FormGenerator {
         updatedSchema.fields.forEach(field => {
             const fieldWrapper = createFieldElement(field);
             const fieldEl = fieldWrapper.querySelector("input, select, textarea") as HTMLInputElement | HTMLSelectElement;
+
             if (!fieldEl) return;
 
              const errorContainer = fieldWrapper.querySelector(`#error-${field.id}`) as HTMLDivElement;
@@ -373,7 +375,6 @@ export class FormGenerator {
                 }
             } else if (field.type === "radio" && e?.target instanceof HTMLInputElement) {
                 value = e.target.value;
-
             } else if (field.type === "phone") {
                 const input = fieldEl as HTMLInputElement;
                 const oldVal = input.value;
@@ -404,7 +405,11 @@ export class FormGenerator {
 
             this.updateDependentFields(field.id, value);
             this.debouncedSave({ ...this.formData });
-console.log(this.formData);
+
+            if (this.options?.onFieldChange) {
+                this.options.onFieldChange({ ...this.formData }, field.id);
+            }
+
             const result = validateField(field, this.errorHandler, this.formId);
             fieldEl.classList.toggle("valid", result.valid);
             fieldEl.classList.toggle("invalid", !result.valid);
@@ -428,8 +433,10 @@ console.log(this.formData);
         return crypto.randomUUID();
     }
     /**
-     * Triggers the form submission logic including full validation, data sanitization,
-     * event dispatching, and optional state clearing.
+     * Submits the form: sanitizes inputs, validates fields,
+     * dispatches a `formSubmitted` event if valid, clears state if enabled,
+     * resets the form if `clearOnSubmit` is set, and shows a success banner
+     * (`formOptions.messageOnSubmit`) for 5 seconds.
      */
     private async triggerSubmit(): Promise<void> {
         Object.keys(this.formData).forEach(key => {
@@ -440,6 +447,8 @@ console.log(this.formData);
         });
         const isValid = await this.validateBeforeSubmit();
         if (isValid) {
+            Logger.logInfo("Successfully submitted.", "FormGenerator", this.formId);
+
             const submitEvent = new Event("formSubmitted", { bubbles: true });
             this.formEl.dispatchEvent(submitEvent);
 
@@ -452,6 +461,26 @@ console.log(this.formData);
                     }, 0);
                 }
                 stateManager.clearState(this.formId);
+            }
+            if (this.parsedSchema.formOptions?.messageOnSubmit) {
+                let banner = this.formEl.querySelector(".form-banner");
+                if (!banner) {
+                    banner = document.createElement("div");
+                    banner.classList.add("form-banner");
+                    const progressBar = this.formEl.querySelector(".progress-bar-container");
+                    if (progressBar) {
+                        progressBar.insertAdjacentElement("afterend", banner);
+                    } else {
+                        this.formEl.insertBefore(banner, this.formEl.firstChild);
+                    }
+                }
+
+                banner.classList.remove("success", "failure");
+                banner.classList.add("visible", "success");
+                banner.textContent = this.parsedSchema.formOptions.messageOnSubmit;
+                setTimeout(() => {
+                    banner.classList.remove("visible", "success");
+                }, 5000);
             }
         } else {
             Logger.logWarning("Submission blocked due to failed validation.");
@@ -481,7 +510,7 @@ console.log(this.formData);
             el.classList.toggle("valid", result.valid);
             el.classList.toggle("invalid", !result.valid);
             if (!result.valid && !firstInvalidFieldId) {
-                firstInvalidFieldId = id; //new
+                firstInvalidFieldId = id;
             }
 
             const errorContainer = document.querySelector(`#error-${id}`) as HTMLElement;
@@ -558,8 +587,8 @@ console.log(this.formData);
     public resetForm(): void {
         Object.keys(this.formData).forEach((key) => delete this.formData[key]);
         this.formEl.reset();
+        this.errorHandler.clearFormError();
 
-        // Refill formData with default DOM values
         this.parsedSchema.fields.forEach((field) => {
             const fieldEl = this.formEl.querySelector(`#${field.id}`) as HTMLInputElement | HTMLSelectElement;
 

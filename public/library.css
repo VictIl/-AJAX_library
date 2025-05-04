@@ -9,19 +9,18 @@
 form{
     background: #bca27f;
     width:80%;
-    margin-left: 10%;
+    margin-left: 8%;
     box-shadow: #2e2e2e 1px 1px 3px;
     padding: 20px;
 }
 body{
-    background: #c6c6c6;
+    background: #dccfcf;
 }
-/* Validation colors */
+
 .valid {
     width:fit-content;
     height: fit-content;
     border-radius: 3px;
-    background-color: rgba(75, 186, 100, 0.38);
     border: 2px solid green;
 }
 
@@ -33,14 +32,12 @@ body{
     border: 2px solid red;
 }
 
-/* Error messages */
 .error-message {
     display: inline-block;
     color: #ad180c;
     margin-left: 10px;
 }
 
-/* Field container */
 .field-container {
 
     display: flex;
@@ -407,5 +404,43 @@ input[type="checkbox"] {
 .form-section h3 {
     font-size: 1.25rem;
     margin-bottom: 1rem;
+    text-align: center;
     color: #333;
 }
+.form-section p {
+    margin-top: 0;
+    margin-bottom: 1rem;
+    color: #666;
+    line-height: 1.4;
+    font-size: 0.95rem;
+}
+.form-banner {
+    display: none;
+    padding: 12px;
+    margin: 16px 0;
+    border-radius: 4px;
+    font-weight: 500;
+    text-align: center;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Visible state */
+.form-banner.visible {
+    display: block;
+}
+
+/* Error styling */
+.form-banner.failure {
+    background-color: #ffe0e0;
+    color: #b00020;
+    border: 1px solid #ffb2b2;
+}
+
+/* Success styling */
+.form-banner.success {
+    background-color: #e0ffe0;
+    color: #006400;
+    border: 1px solid #8bc98b;
+}
+

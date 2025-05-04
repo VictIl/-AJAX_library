@@ -1,4 +1,4 @@
-import { evaluateConditions } from "../../src/core/conditionalLogicHandler";
+import { evaluateConditions } from "../../src/core/engine/conditionalLogicHandler";
 import { ErrorHandler } from "../../src/formProcessing/errorHandler";
 
 describe("evaluateConditions", () => {
@@ -58,7 +58,7 @@ describe("ErrorHandler", () => {
     it("should display and clear form error", () => {
         const handler = new ErrorHandler(formEl);
         handler.showFormError("Form failed");
-        const banner = formEl.querySelector(".form-error-banner")!;
+        const banner = formEl.querySelector(".form-banner")!;
         expect(banner.textContent).toBe("Form failed");
 
         handler.clearFormError();

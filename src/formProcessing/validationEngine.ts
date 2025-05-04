@@ -17,7 +17,7 @@ export async function validateAsyncField(
     field: FieldDefinition,
     errorHandler?: ErrorHandler,
     formId?: string
-): Promise<boolean> { // <-- NOTICE, returns boolean now
+): Promise<boolean> {
     if (!field.asyncValidationEndpoint) return true;
 
     try {
@@ -114,7 +114,6 @@ export function validateField(
 
     return {
         valid: errors.length === 0,
-        //errorMessage: errors.length > 0 ? errors.join(" | ") : undefined,
         errorMessage: errors.length > 0
             ? `${errors.slice(0, 2).join(" | ")}${errors.length > 2 ? " | ..." : ""}`
             : undefined,

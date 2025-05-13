@@ -31,7 +31,14 @@ describe("FormGenerator", () => {
         const schema = {
             formId: "custom-form-id",
             formOptions: { template: "classic" },
-            fields: []
+            fields: [
+                {
+                    id: "email",
+                    type: "text",
+                    label: "Email",
+                    validations: []
+                }
+            ]
         };
 
         const generator = new FormGenerator(schema, {});

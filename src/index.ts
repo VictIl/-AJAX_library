@@ -10,7 +10,6 @@ export  {FormLibrary} from "./formLibrary";
 export { mountForm } from "./frameworkAdapters/general/mountForm";
 
 //required for custom adjustments
-export {StateManager} from "./stateManagement/stateManager";
 export {DefaultLocalRepository} from "./repositories/defaultLocalRepository";
 export {SessionStorageRepository} from "./repositories/sessionStorageRepository";
 export {NoStateRepository} from "./repositories/noStateRepository";

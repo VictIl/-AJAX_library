@@ -1,3 +1,5 @@
+import {Logger} from "./logger";
+
 /**
  * ErrorHandler
  *
@@ -48,29 +50,31 @@ export class ErrorHandler {
     /**
      * Displays a global form-level error banner at the top of the form.
      *
-     * @param message - Error message to display in the banner.
+     * Accepts either a plain message string or an Error object.
+     * If logging is enabled, the error message will also be sent to Logger.
+     *
+     * @param errorOrMessage - The error message or Error instance to display and log.
      */
-    showFormError(message: string) {
-        let banner = this.formEl.querySelector(".form-banner");
-        if (!banner) {
-            banner = document.createElement("div");
-            banner.classList.add("form-banner");
-            const progressBar = this.formEl.querySelector(".progress-bar-container");
-            if (progressBar) {
-                progressBar.insertAdjacentElement("afterend", banner);
-            } else {
-                this.formEl.insertBefore(banner, this.formEl.firstChild);
-            }
-        }
+    showFormError(errorOrMessage: string | Error) {
+        const message =
+            errorOrMessage instanceof Error ? errorOrMessage.message : errorOrMessage;
 
-        banner.classList.remove("success");
+        let banner = this.formEl.querySelector(".form-banner");
+        if (this.config.enableLogging)Logger.logError(`Form error shown: ${message}`, "ErrorHandler");
+
+        if (!banner){
+            banner = document.createElement("div");banner.classList.add("form-banner");
+            const progressBar = this.formEl.querySelector(".progress-bar-container");
+            if (progressBar) {progressBar.insertAdjacentElement("afterend", banner);
+            } else{ this.formEl.insertBefore(banner, this.formEl.firstChild);}
+        }
         banner.classList.remove("success", "failure");
         banner.classList.add("visible", "failure");
         banner.textContent = message;
-        setTimeout(() => {
-            banner.classList.remove("visible", "failure");
+        setTimeout(() => {banner.classList.remove("visible", "failure");
         }, 5000);
     }
+
     /**
      * Clears the global form-level error banner if present.
      */
@@ -82,14 +86,14 @@ export class ErrorHandler {
         }
     }
     /**
-     * Logs developer-side errors to the console if logging is enabled.
+     * Logs developer-side errors if logging is enabled.
      * Also triggers a developer-provided error callback if configured.
      *
      * @param error - The error to log and propagate.
      */
-    logDevError(error: unknown) {
+    reportDevError(error: unknown) {
         if (this.config.enableLogging) {
-            console.error("Dev Error:", error);
+            Logger.logError(error instanceof Error ? error.message : String(error), "ErrorHandler", error);
         }
         if (this.config.developerErrorCallback && error instanceof Error) {
             this.config.developerErrorCallback(error);

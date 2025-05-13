@@ -28,7 +28,7 @@ export class FormLibrary {
 
         this._stateManager = new StateManager(this._config.stateRepository!);
         this._isInitialized = true;
-        if (typeof window !== "undefined" && window.location.protocol !== "https:") {
+        if (typeof window !== "undefined" && window.location.protocol !== "https:" && this._config.loggingEnabled) {
             Logger.logWarning("It is strongly recommended to use HTTPS to securely transmit sensitive data (like passwords).", "FormLibrary");
         }
     }
@@ -51,6 +51,8 @@ export class FormLibrary {
      * Generates a full-featured HTML form from a parsed schema.
      *
      * If `FormLibrary.init()` was not already called, a silent fallback init will run first.
+     * This method wraps form generation in a try/catch to ensure that critical schema errors
+     * do not crash the application.
      *
      * @param schema    The parsed JSON schema (layout, fields, validation rules).
      * @param formData  Initial values to prefill into each field (object map).
@@ -58,8 +60,7 @@ export class FormLibrary {
      *   - `onFieldChange(data, fieldId)`: invoked whenever a field’s value changes,
      *       receives a shallow copy of all formData plus the changed field’s id.
      *
-     * @returns An HTMLElement containing the generated `<form>` with
-     *   built-in validation, event wiring, and state-saving behavior.
+     *  @returns The generated `<form>` element or a fallback error div if form creation fails.
      */
     static generateForm(schema: ParsedSchema, formData: Record<string, any>,overrides?: {
         onFieldChange?: (data: Record<string, any>, changedFieldId: string) => void;
@@ -75,13 +76,27 @@ export class FormLibrary {
                 stateRepository: new DefaultLocalRepository()
             });
         }
-        const generator = new FormGenerator(schema, formData, {
-            loggingEnabled: this._config.loggingEnabled,
-            developerErrorCallback: this._config.developerErrorCallback,
-            stateManager: this._stateManager,
-            onFieldChange: overrides?.onFieldChange
-        });
-        return generator.generate();
+        try{
+            const generator = new FormGenerator(schema, formData, {
+                loggingEnabled: this._config.loggingEnabled,
+                developerErrorCallback: this._config.developerErrorCallback,
+                stateManager: this._stateManager,
+                onFieldChange: overrides?.onFieldChange
+            });
+            return generator.generate();
+        } catch (err) {
+            const error = err instanceof Error ? err : new Error("Unknown error in generateForm()");
+            if (this._config?.developerErrorCallback) {
+                this._config.developerErrorCallback(error);
+            } else {
+                console.error("[FormLibrary] Form generation failed:", error.message);
+            }
+            const fallback = document.createElement("div");
+            fallback.className = "form-error";
+            fallback.textContent = "An error occurred while loading the form.";
+            return fallback;
+        }
+
     }
     /**
      * Submits a form's collected data to the specified URL via POST request.

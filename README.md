@@ -113,6 +113,7 @@ const defaultConfig = {
   stateRepository: new FormLibrary.DefaultLocalRepository() 
 };
 ```
+- If you dont want to save form state set `stateRepository: new FormLibrary.NoStateRepository()`.
 ---
 
 ## Universal Usage: mountForm (Vanilla / Vue / Angular)
@@ -144,6 +145,7 @@ const defaultConfig = {
   stateRepository: new FormLibrary.DefaultLocalRepository() 
 };
 ```
+- If you dont want to save form state set `stateRepository: new FormLibrary.NoStateRepository()`.
 - If `formOptions.submitUrl` is defined, submission is automatic via `FormLibrary.submitForm()`.
 - Works out-of-the-box in any framework with a DOM reference (e.g. Vue ref, Angular ViewChild).
 ---

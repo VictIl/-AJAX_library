@@ -27,10 +27,6 @@
 .template-classic select {
     background-color: #fffefc;
     border: 1px solid #b7a77e;
-    padding: 8px 12px;
-    font-size: 14px;
-    height: 30px;
-    border-radius: 4px;
 }
 
 .template-classic .submit-button {

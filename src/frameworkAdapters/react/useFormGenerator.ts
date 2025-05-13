@@ -1,8 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import { FormLibrary } from "../../formLibrary";
-import type { ParsedSchema, LibraryConfig } from "../../types";
+import type { LibraryConfig } from "../../types";
 import {ErrorHandler} from "../../formProcessing/errorHandler";
-import {Logger} from "../../formProcessing/logger";
 /**
  * Options available for the useFormGenerator hook.
  *
@@ -85,8 +84,7 @@ export function useFormGenerator({
                         undefined,
                         (err) => {
                             const errorHandler = new ErrorHandler(formEl);
-                            errorHandler.showFormError("Submission failed. Please try again.");
-                            Logger.logError("Submission error: " + (err instanceof Error ? err.message : String(err)));
+                            errorHandler.showFormError(`Sorry, something went wrong: ${err}`);
                         }
                     );
                 } catch (err) {

@@ -53,7 +53,6 @@ export async function validateAsyncField(
         }
     } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error during async validation";
-        Logger.logError(message, "validateAsyncField");
         errorHandler?.showFormError(`Async validation error: ${message}`);
         return false;
     }
@@ -95,8 +94,7 @@ export function validateField(
             if (!ruleFn) {
                 const message = `Unknown validation rule: ${rule.rule}`;
                 errors.push(message);
-                Logger.logError(message, "validateField");
-                errorHandler?.logDevError(new Error(message));
+                errorHandler?.reportDevError(new Error(message));
                 return;
             }
             const validationResult = ruleFn(field.value, rule.value, field);

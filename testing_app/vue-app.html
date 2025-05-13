@@ -57,7 +57,7 @@
                 }
             ]
         };
-        // --- Mock API responses for Vue form ---
+        // --- Mock API responses
         const originalFetch = window.fetch;
         window.fetch = async (input, init) => {
             const url = typeof input === "string" ? input : (input instanceof Request ? input.url : "");

@@ -26,10 +26,8 @@
 .template-minimalistic select {
     border: none;
     border-bottom: 1px solid #ccc;
-    padding: 6px 8px;
     background-color: transparent;
-    font-size: 14px;
-    height: 32px;
+
 }
 
 .template-minimalistic .submit-button {

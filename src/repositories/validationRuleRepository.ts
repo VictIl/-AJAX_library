@@ -175,9 +175,7 @@ registerValidationRule("mustBeFromOptions", (value: any, params: undefined, fiel
 registerValidationRule("phoneNumber", (value: any): ValidationResult => {
     const cleaned = String(value).replace(/\D/g, "");
     const isValid = cleaned.length >= 10 && cleaned.length <= 15;
-    return {
-        valid: isValid,
-        errorMessage: isValid ? undefined : "Please enter a valid phone number.",
+    return {valid: isValid, errorMessage: isValid ? undefined : "Please enter a valid phone number.",
     };
 });
 registerValidationRule("minLength", (value: any, params: { length: number; message?: string }): ValidationResult => {

@@ -1,7 +1,7 @@
 import {FieldDefinition, ParsedSchema} from "../../types";
 import {createFormElement, createFieldElement, createSubmitButton} from "./renderEngine";
 import { evaluateConditions } from "./conditionalLogicHandler";
-import {sanitizeInput, validateField} from "../../formProcessing/validationEngine";
+import {sanitizeInput, validateAsyncField, validateField} from "../../formProcessing/validationEngine";
 import { AJAXHandler } from "../../formProcessing/ajaxHandler";
 import { Logger } from "../../formProcessing/logger";
 import { LayoutRenderer } from "./layoutEngine";
@@ -38,6 +38,10 @@ export class FormGenerator {
             onFieldChange?: (updatedData: Record<string, any>, changedFieldId: string) => void;
         }
     ) {
+        if (!parsedSchema.fields.length) {
+            if(this.options?.loggingEnabled)Logger.logError("Scheme is invalid. Form generation aborted.", "FormGenerator", undefined, parsedSchema.formId);
+            throw new Error("Form schema must contain id and at least one valid field.");
+        }
         this.formId = parsedSchema.formId || this.generateUUID();
         this.formEl = createFormElement();
         this.formEl.classList.add(`template-${parsedSchema.formOptions?.template || "default"}`);
@@ -136,9 +140,10 @@ export class FormGenerator {
                 radios.forEach(r => r.addEventListener("change", updateValue));
             }
             if (field.type === "autocomplete") {
-                fieldEl.addEventListener("focus", () => {
+                fieldEl.addEventListener("focus", (e) => {
+                    const typedValue = (e.target as HTMLInputElement).value;
                     const parentValue = field.dependsOn ? this.formData[field.dependsOn] : undefined;
-                    void AJAXHandler.fetchSuggestions(field.dataEndpoint!, "" , field.id, this.formEl,parentValue);
+                    void AJAXHandler.fetchSuggestions(field.dataEndpoint!, typedValue , field.id, this.formEl,parentValue);
                 });
                 fieldEl.addEventListener("input", (e) => {
                     const typedValue = (e.target as HTMLInputElement).value;
@@ -405,7 +410,6 @@ export class FormGenerator {
 
             this.updateDependentFields(field.id, value);
             this.debouncedSave({ ...this.formData });
-
             if (this.options?.onFieldChange) {
                 this.options.onFieldChange({ ...this.formData }, field.id);
             }
@@ -422,6 +426,9 @@ export class FormGenerator {
                 errorContainer.innerText = "";
                 errorContainer.style.display = "none";
                 this.errorHandler.clearFieldError(field.id);
+                if (field.asyncValidationEndpoint) {
+                    void validateAsyncField(field, this.errorHandler, this.formId);
+                }
                 if (field.triggers?.length) {
                     setTimeout(() => evaluateConditions(this.parsedSchema, this.formData), 0);
                 }
@@ -454,12 +461,9 @@ export class FormGenerator {
 
             if (this.parsedSchema.formOptions?.clearOnSubmit) {
                 const stateManager = this.options?.stateManager ?? new StateManager(new DefaultLocalRepository());
-
-                if (this.parsedSchema.formOptions?.clearOnSubmit) {
-                    setTimeout(() => {
-                        this.resetForm();
-                    }, 0);
-                }
+                setTimeout(() => {
+                    this.resetForm();
+                }, 0);
                 stateManager.clearState(this.formId);
             }
             if (this.parsedSchema.formOptions?.messageOnSubmit) {
@@ -483,7 +487,7 @@ export class FormGenerator {
                 }, 5000);
             }
         } else {
-            Logger.logWarning("Submission blocked due to failed validation.");
+            Logger.logWarning("Submission blocked due to failed validation.", "triggerSubmit", this.formId);
         }
     }
     /**

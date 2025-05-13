@@ -272,7 +272,10 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
         }
     }
     if (fieldDef.placeholder && ("placeholder" in fieldEl)) {
-        (fieldEl as HTMLInputElement | HTMLTextAreaElement).placeholder = fieldDef.placeholder;
+        const el = fieldEl as HTMLInputElement | HTMLTextAreaElement;
+        if (!el.placeholder.length) {
+            el.placeholder = fieldDef.placeholder;
+        }
     }
 
     if (fieldDef.note && fieldDef.notePosition === "above") {

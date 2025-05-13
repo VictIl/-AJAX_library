@@ -20,14 +20,11 @@ import {Logger} from "./logger";
  */
  export class AJAXHandler {
     private static globalTimeout: number = 5000;
+    private static requestTokens: Record<string, number> = {};
 
     private static globalHeaders: Record<string, string> = {
         "Content-Type": "application/json"
     };
-
-    static setGlobalHeaders(headers: Record<string, string>) {
-        this.globalHeaders = {...this.globalHeaders, ...headers};
-    }
     /**
      * Sends a POST request to the specified URL with JSON payload.
      * Applies global timeout protection.
@@ -119,6 +116,7 @@ import {Logger} from "./logger";
      * Fetches and dynamically updates options for a select or radio field based on user input or parent field value.
      * Displays a loading indicator during the fetch, shows an error message if fetch fails,
      * and safely clears outdated saved values if loading fails.
+     * Prevents race conditions using per-field request tokens.
      *
      * @param endpointTemplate - URL template containing a '{{value}}' placeholder (and optionally '{{parentValue}}').
      * @param value - The current value to insert into the endpoint URL.
@@ -155,7 +153,8 @@ import {Logger} from "./logger";
         if (this.debounceMap[targetFieldId]) {
             clearTimeout(this.debounceMap[targetFieldId]);
         }
-
+        const token = Date.now();
+        AJAXHandler.requestTokens[targetFieldId] = token;
         this.debounceMap[targetFieldId] = setTimeout(async () => {
             let options: string[] = [];
 
@@ -163,6 +162,10 @@ import {Logger} from "./logger";
                 const res = await this.retryableFetch(endpoint, { method: "GET" });
                 if (!res.ok) {
                     throw new Error(`HTTP ${res.status}`);
+                }
+                if (AJAXHandler.requestTokens[targetFieldId] !== token) {
+                    Logger.logInfo(`Stale fetchOptionsWithValue() response ignored for ${targetFieldId}`, "AJAXHandler");
+                    return;
                 }
                 const data = await res.json();
                 if (!Array.isArray(data)) {
@@ -176,7 +179,7 @@ import {Logger} from "./logger";
                 );
                 const fieldMap = (formEl as any).__fieldMap;
                 const fieldDef = fieldMap?.[targetFieldId];
-                if (fieldDef?.options && Array.isArray(fieldDef.options)) {
+                if (Array.isArray(fieldDef?.options) && fieldDef.options.length > 0) {
                     options = fieldDef.options as string[];
                 } else {
                     Logger.logWarning(
@@ -300,6 +303,7 @@ import {Logger} from "./logger";
      * - Falls back to static `options` if AJAX fails.
      * - Displays a dropdown under the input with clickable options.
      * - Enables ArrowUp/ArrowDown/Enter navigation within the suggestions.
+     * - Uses an internal request token per field to avoid showing stale suggestions.
      * - Prevents global navigation while dropdown is active.
      *
      * @param endpointTemplate - API endpoint template with placeholders (e.g. "/api?q={{value}}").
@@ -336,13 +340,20 @@ import {Logger} from "./logger";
 
         if (this.debounceMap[fieldId]) clearTimeout(this.debounceMap[fieldId]);
         let activeIndex = -1;
+        const token = Date.now();
+        AJAXHandler.requestTokens[fieldId] = token;
+
         this.debounceMap[fieldId] = setTimeout(async () => {
             if (!document.body.contains(formEl)) return;
             let suggestions: string[] = [];
 
             try {
                 const res = await this.retryableFetch(endpoint, { method: "GET" });
-
+                const currentToken = AJAXHandler.requestTokens[fieldId];
+                if (currentToken !== token){
+                    Logger.logInfo(`Stale fetchSuggestions() response ignored for ${fieldId}`, "AJAXHandler");
+                    return;
+                }
                 if (!res.ok) {
                     throw new Error(`HTTP ${res.status}`);
                 }
@@ -362,7 +373,7 @@ import {Logger} from "./logger";
 
                 const fieldMap = (formEl as any).__fieldMap;
                 const fieldDef = fieldMap?.[fieldId];
-                if (fieldDef?.options && Array.isArray(fieldDef.options)) {
+                if (Array.isArray(fieldDef?.options) && fieldDef.options.length > 0) {
                     suggestions = fieldDef.options as string[];
                 } else {
                     Logger.logWarning(
@@ -371,6 +382,11 @@ import {Logger} from "./logger";
                     );
                     suggestions = [];
                 }
+                if (!suggestions.length&&inputEl) {
+                    inputEl.placeholder = "Could not load suggestions";
+                    setTimeout(() => inputEl.placeholder = "", 6000);
+                }
+
             }
             if (!inputEl) return;
 

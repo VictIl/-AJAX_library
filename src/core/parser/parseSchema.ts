@@ -12,9 +12,11 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
         if (!jsonConfig || typeof jsonConfig !== "object") {
             throw new Error("Invalid config: must be a non-null object.");
         }
-
-        if (!Array.isArray(jsonConfig.fields)) {
-            throw new Error("Invalid config: 'fields' must be an array.");
+        if (!jsonConfig.formId || typeof jsonConfig.formId !== "string" || !jsonConfig.formId.trim()) {
+            throw new Error("Invalid config: 'formId' must be a non-empty string.");
+        }
+        if (!Array.isArray(jsonConfig.fields) || jsonConfig.fields.length === 0) {
+            throw new Error("Invalid config: 'fields' must be a non-empty array.");
         }
         const layoutFieldIds = new Set<string>();
         (jsonConfig.layout || []).forEach((section: any) => {
@@ -68,7 +70,7 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
             };
         }).filter(Boolean);
 
-        Logger.logInfo("Schema parsed successfully", "parseSchema",jsonConfig.formId);
+        if(fields.length&&jsonConfig.formId.trim() ) Logger.logInfo("Schema parsed successfully", "parseSchema",jsonConfig.formId);
         return {
             formId: jsonConfig.formId || "",
             fields,

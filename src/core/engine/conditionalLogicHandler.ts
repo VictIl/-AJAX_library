@@ -1,4 +1,5 @@
-import { ParsedSchema, FieldDefinition } from "../../types";
+import { ParsedSchema} from "../../types";
+import {Logger} from "../../formProcessing/logger";
 /**
  * Shows a specific form field container based on its field ID.
  * Safely checks for DOM existence and prevents redundant operations.
@@ -9,7 +10,7 @@ function showField(fieldId: string): void {
     const fieldEl = document.getElementById(`container-${fieldId}`);
     if (!fieldEl) {
         if (!document.body.contains(document.getElementById("submit-btn"))) return;
-        console.warn(`Cannot show '${fieldId}': Element not found in DOM`);
+        Logger.logWarning(`Cannot show '${fieldId}': Element not found in DOM`, "ConditionalLogicHandler");
         return;
     }
     if (fieldEl.style.display !== "none") return;
@@ -26,7 +27,7 @@ function hideField(fieldId: string): void {
 
     if (!fieldEl) {
         if (!document.body.contains(document.getElementById("submit-btn"))) return;
-        console.warn(`Cannot hide '${fieldId}': Element not found in DOM`);
+        Logger.logWarning(`Cannot hide '${fieldId}': Element not found in DOM`, "ConditionalLogicHandler");
         return;
     }
     if (fieldEl.style.display == "none") return;

@@ -29,33 +29,19 @@ describe('Scenario: Error Handling & Logging', () => {
 
     it('should log developerErrorCallback when AJAX fails on ajaxSelect', async () => {
         await browser.execute(() => {
-            window.fetch = (async (input, init) => {
-                const url = typeof input === 'string'
-                    ? input
-                    : input instanceof Request
-                        ? input.url
-                        : '';
-
-                if (url.includes('/api/fruits')) {
-                    console.warn('Dev caught: Simulated AJAX failure for ajaxSelect');
-                    throw new Error('Simulated AJAX failure for ajaxSelect');
-                }
-
-                return fetch(input, init);
-            }) as typeof fetch;
+            document.body.setAttribute('data-test-break-fruits', 'true');
         });
-
         const ajaxField = await $('#ajaxSelect');
         await ajaxField.click();
-
         await browser.pause(500);
-
         const logs = await browser.getLogs('browser');
         const ajaxErrorFound = logs.some((log: any) =>
-            JSON.stringify(log).includes('Dev caught: Simulated AJAX failure')
+            JSON.stringify(log).includes('Dev caught:')
         );
-
+        const cidLog = logs.find((log:any) =>
+            JSON.stringify(log).includes('[ERROR]') &&  JSON.stringify(log).includes('(CID:')
+        );
         expect(ajaxErrorFound).toBe(true);
+        expect(cidLog).toBeDefined();
     });
-
 });

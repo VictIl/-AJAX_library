@@ -122,7 +122,7 @@ export class FormLibrary {
             throw err;
         }
         try {
-            const response = await AJAXHandler.post(url, formData);
+            const response = await AJAXHandler.post(url, formData,formEl.id);
             if (onSuccess) onSuccess(response);
             return response;
         } catch (error) {

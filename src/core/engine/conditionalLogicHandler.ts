@@ -5,33 +5,37 @@ import {Logger} from "../../formProcessing/logger";
  * Safely checks for DOM existence and prevents redundant operations.
  *
  * @param fieldId - The ID of the field whose container should be displayed.
+ * @param formId - The ID of the form, optional.
  */
-function showField(fieldId: string): void {
+function showField(fieldId: string,formId?:string): void {
     const fieldEl = document.getElementById(`container-${fieldId}`);
     if (!fieldEl) {
         if (!document.body.contains(document.getElementById("submit-btn"))) return;
-        Logger.logWarning(`Cannot show '${fieldId}': Element not found in DOM`, "ConditionalLogicHandler");
+        Logger.logWarning(`Cannot show '${fieldId}': Element not found in DOM`, "ConditionalLogicHandler",formId);
         return;
     }
     if (fieldEl.style.display !== "none") return;
     fieldEl.style.display = "block";
+    Logger.logInfo(`Field '${fieldId}' shown`, "ConditionalLogicHandler", formId);
 }
 /**
  * Hides a specific form field container based on its field ID.
  * Clears any user input inside the field and triggers update logic if applicable.
  *
  * @param fieldId - The ID of the field whose container should be hidden and cleared.
+ * @param formId - The ID of the form, optional.
  */
-function hideField(fieldId: string): void {
+function hideField(fieldId: string,formId?:string): void {
     const fieldEl = document.getElementById(`container-${fieldId}`);
 
     if (!fieldEl) {
         if (!document.body.contains(document.getElementById("submit-btn"))) return;
-        Logger.logWarning(`Cannot hide '${fieldId}': Element not found in DOM`, "ConditionalLogicHandler");
+        Logger.logWarning(`Cannot hide '${fieldId}': Element not found in DOM`, "ConditionalLogicHandler",formId);
         return;
     }
     if (fieldEl.style.display == "none") return;
     fieldEl.style.display = "none";
+    Logger.logInfo(`Field '${fieldId}' hidden`, "ConditionalLogicHandler", formId);
 
     const input = fieldEl.querySelector("input, select, textarea") as HTMLInputElement | HTMLSelectElement | null;
     if (input) {
@@ -61,11 +65,12 @@ function hideField(fieldId: string): void {
  *
  * @param parsedSchema - Parsed schema with field definitions and triggers.
  * @param currentFormData - Current form data (fieldId → value).
+ * @param formId - Optional form identification.
  * @returns Updated schema (unchanged fields, used for consistency).
  */
 export function evaluateConditions(
     parsedSchema: ParsedSchema,
-    currentFormData: Record<string, any>
+    currentFormData: Record<string, any>, formId?:string
 ): ParsedSchema {
     const fieldsToShow = new Set<string>();
     const fieldsToHide = new Set<string>();

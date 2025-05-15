@@ -357,14 +357,27 @@ modifyValidationRule("mustBeCool", (value) => {
 
 ---
 ## Logging & Debugging
+The library includes a centralized logging system for tracking internal activity and errors. Logs can be viewed in the console or handled via a custom `developerErrorCallback`.
 
-What is it good for?
+### When is it useful?
 - Use `Logger` for form‐lifecycle and AJAX‐flow debugging via your `developerErrorCallback`.
 - Monitor self-registered validation rules or simply test out form.
 - When `loggingEnabled` is true,  messages are saved to `localStorage`, so you can inspect them after a reload.
 
 ```ts
 initOptions: {loggingEnabled: true};
+```
+- Associate each log message with a specific form instance via a **correlation ID**.
+
+```ts
+// access correlationId with mountForm
+const formEl = mountForm(/*params*/);
+console.log(formEl.dataset.correlationId);
+
+// access correlationId with useFormGenerator
+const { ref } = useFormGenerator(/*params*/);
+console.log(ref.current?.dataset.correlationId);
+
 ```
 ---
 

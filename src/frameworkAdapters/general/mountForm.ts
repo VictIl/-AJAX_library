@@ -1,7 +1,6 @@
 import { FormLibrary } from "../../formLibrary";
 import { LibraryConfig } from "../../types";
 import {ErrorHandler} from "../../formProcessing/errorHandler";
-import {Logger} from "../../formProcessing/logger";
 /**
  * mountForm
  * Renders a form inside a container based on a JSON schema.

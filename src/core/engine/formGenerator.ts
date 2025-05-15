@@ -9,6 +9,7 @@ import {ErrorHandler} from "../../formProcessing/errorHandler";
 import '../../../public/library.css';
 import {StateManager} from "../../stateManagement/stateManager";
 import {DefaultLocalRepository} from "../../repositories/defaultLocalRepository";
+import {FormContextRegistry} from "../../utils/formContextRegistry";
 /**
  * Main class responsible for dynamically generating a form based on a parsed JSON schema.
  * It handles layout rendering, field initialization, validation, state saving, and conditional updates.
@@ -44,7 +45,11 @@ export class FormGenerator {
         }
         this.formId = parsedSchema.formId || this.generateUUID();
         this.formEl = createFormElement();
+        this.formEl.id = this.formId;
         this.formEl.classList.add(`template-${parsedSchema.formOptions?.template || "default"}`);
+        if (!this.formEl.dataset.correlationId) {
+            this.formEl.dataset.correlationId = this.generateUUID();
+        }
         (this.formEl as any).__fieldUpdateMap = {};
         (this.formEl as any).__formDataRef = this.formData;
         (this.formEl as any).__fieldMap = Object.fromEntries(
@@ -61,7 +66,11 @@ export class FormGenerator {
             developerErrorCallback: this.options?.developerErrorCallback
         });
         (this.formEl as any).__errorHandler = this.errorHandler;
-
+        FormContextRegistry.set(this.formId, {
+            formId: this.formId,
+            correlationId: this.formEl.dataset.correlationId!,
+            formEl: this.formEl
+        });
         const stateManager = this.options?.stateManager ?? new StateManager(new DefaultLocalRepository());
 
         this.savedData = stateManager.loadState(this.formId) || {};
@@ -79,7 +88,7 @@ export class FormGenerator {
     public generate(): HTMLElement {
         Logger.logInfo("Generating form...", "FormGenerator", this.formId);
 
-        const updatedSchema = evaluateConditions(this.parsedSchema, this.formData);
+        const updatedSchema = evaluateConditions(this.parsedSchema, this.formData,this.formId);
         const submitBtn = createSubmitButton(this.parsedSchema.formOptions,this.formId);
         submitBtn.addEventListener("click", (e) => {
             e.preventDefault();
@@ -614,5 +623,9 @@ export class FormGenerator {
             this.layoutRenderer?.resetToFirstStep();
         }
         evaluateConditions(this.parsedSchema, this.formData);
+        this.parsedSchema.fields.forEach((field) => {
+            this.errorHandler.clearFieldError(field.id);
+        });
+
     }
 }

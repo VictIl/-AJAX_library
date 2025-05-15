@@ -1,4 +1,5 @@
 import {Logger} from "./logger";
+import {FormContextRegistry} from "../utils/formContextRegistry";
 /**
  * AJAXHandler class
  * ------------------
@@ -30,33 +31,39 @@ import {Logger} from "./logger";
      * Applies global timeout protection.
      * @param url - The endpoint URL.
      * @param payload - The data to send in the body of the request.
+     * @param formId - Optional form identifier used to retrieve and attach a correlation ID header.
      * @returns Parsed JSON response.
      * @throws Error if the request fails or returns a non-OK status.
      */
-    static async post(url: string, payload: object): Promise<any> {
+    static async post(url: string, payload: object, formId?:string): Promise<any> {
         try {
             const headers = {...this.globalHeaders};
             const csrf = this.getCSRFToken();
             if (csrf) headers["X-CSRF-Token"] = csrf;
+            const correlationId = formId
+                ? FormContextRegistry.get(formId)?.correlationId : undefined;
 
+            if (correlationId) {
+                headers['X-Correlation-ID'] = correlationId;
+            }
             const res = await this.fetchWithTimeout(url, {
                 method: "POST",
                 headers,
                 body: JSON.stringify(payload)
             });
             if (!res.ok) {
-                Logger.logError(`POST to ${url} failed with status ${res.status}`, "AJAXHandler");
+                Logger.logError(`POST to ${url} failed with status ${res.status}`, "AJAXHandler",undefined,formId);
                 throw new Error(`HTTP ${res.status}`);
             }
 
             try {
                 return await res.json();
             } catch (jsonErr) {
-                Logger.logError("Failed to parse POST response JSON", "AJAXHandler", jsonErr);
+                Logger.logError("Failed to parse POST response JSON", "AJAXHandler", jsonErr,formId);
                 throw jsonErr;
             }
         } catch (err) {
-            Logger.logError("AJAX POST Error", "AJAXHandler", err);
+            Logger.logError("AJAX POST Error", "AJAXHandler", err, formId);
             throw err;
         }
     }
@@ -66,11 +73,12 @@ import {Logger} from "./logger";
      * @param endpoint - Validation API endpoint.
      * @param fieldId - ID of the field being validated.
      * @param value - Current field value.
+     * @param formId - Optional form identifier.
      * @returns Server validation result.
      */
-    static async sendValidationRequest(endpoint: string, fieldId: string, value: any): Promise<any> {
-        Logger.logInfo("sending");
-        return this.post(endpoint, {fieldId, value});
+    static async sendValidationRequest(endpoint: string, fieldId: string, value: any, formId?:string): Promise<any> {
+        Logger.logInfo("Sending asynchronous validation request","AJAXHandler",formId);
+        return this.post(endpoint, {fieldId, value, formId});
     }
     /**
      * Retrieves CSRF token from meta tags or cookies if available.
@@ -90,13 +98,14 @@ import {Logger} from "./logger";
      * @param options - Fetch options.
      * @param retries - Number of retry attempts (default 2).
      * @param delay - Delay between retries in milliseconds (default 300ms).
+     * @param formId - Form ID
      * @returns Successful fetch Response or throws error after retries exhausted.
      */
     static async retryableFetch(
         url: string,
         options: RequestInit,
         retries = 2,
-        delay = 300
+        delay = 300, formId?:string
     ): Promise<Response> {
         let lastError;
         for (let i = 0; i <= retries; i++) {
@@ -107,7 +116,7 @@ import {Logger} from "./logger";
                 await new Promise((res) => setTimeout(res, delay));
             }
         }
-        Logger.logError(`Retryable fetch failed after ${retries + 1} attempts: ${url}`, "AJAXHandler", lastError);
+        Logger.logError(`Retryable fetch failed after ${retries + 1} attempts: ${url}`, "AJAXHandler", lastError, formId);
         throw lastError;
     }
 
@@ -148,7 +157,9 @@ import {Logger} from "./logger";
             radioWrapper.appendChild(loadingText);
         }
         const endpoint = endpointTemplate.replace("{{value}}", encodeURIComponent(value));
-        if (!endpoint) return;
+        if (!endpoint) {Logger.logWarning(`fetchOptionsWithValue called with invalid endpoint for ${targetFieldId}`, "AJAXHandler", formEl.id);
+            return;
+        }
 
         if (this.debounceMap[targetFieldId]) {
             clearTimeout(this.debounceMap[targetFieldId]);
@@ -159,12 +170,13 @@ import {Logger} from "./logger";
             let options: string[] = [];
 
             try {
-                const res = await this.retryableFetch(endpoint, { method: "GET" });
+                const res = await this.retryableFetch(endpoint, { method: "GET" }, 2, 300, formEl.id);
+
                 if (!res.ok) {
                     throw new Error(`HTTP ${res.status}`);
                 }
                 if (AJAXHandler.requestTokens[targetFieldId] !== token) {
-                    Logger.logInfo(`Stale fetchOptionsWithValue() response ignored for ${targetFieldId}`, "AJAXHandler");
+                    Logger.logInfo(`Stale fetchOptionsWithValue() response ignored for ${targetFieldId}`, "AJAXHandler",formEl.id);
                     return;
                 }
                 const data = await res.json();
@@ -172,19 +184,20 @@ import {Logger} from "./logger";
                     throw new Error("Unexpected payload");
                 }
                 options = data as string[];
+                Logger.logInfo(`Successfully fetched options for ${targetFieldId}`, "AJAXHandler", formEl.id);
+
             } catch (err) {
                 Logger.logWarning(
                     `Could not load API options for ${targetFieldId}: ${String(err)} — falling back.`,
-                    "AJAXHandler"
+                    "AJAXHandler", formEl.id
                 );
                 const fieldMap = (formEl as any).__fieldMap;
                 const fieldDef = fieldMap?.[targetFieldId];
                 if (Array.isArray(fieldDef?.options) && fieldDef.options.length > 0) {
                     options = fieldDef.options as string[];
                 } else {
-                    Logger.logWarning(
-                        `No static options defined for ${targetFieldId}`,
-                        "AJAXHandler"
+                    Logger.logError(
+                        `No static options defined for ${targetFieldId}`, "AJAXHandler",undefined,formEl.id
                     );
                     options = [];
                 }
@@ -336,7 +349,9 @@ import {Logger} from "./logger";
         }
         endpoint = endpoint.replace("{{value}}", encodeURIComponent(input));
 
-        if (!endpoint) return;
+        if (!endpoint) {Logger.logWarning(`fetchSuggestions called with invalid endpoint for ${fieldId}`, "AJAXHandler", formEl.id);
+            return;
+        }
 
         if (this.debounceMap[fieldId]) clearTimeout(this.debounceMap[fieldId]);
         let activeIndex = -1;
@@ -348,10 +363,11 @@ import {Logger} from "./logger";
             let suggestions: string[] = [];
 
             try {
-                const res = await this.retryableFetch(endpoint, { method: "GET" });
+                const res = await this.retryableFetch(endpoint, { method: "GET" }, 2, 300, formEl.id);
+
                 const currentToken = AJAXHandler.requestTokens[fieldId];
                 if (currentToken !== token){
-                    Logger.logInfo(`Stale fetchSuggestions() response ignored for ${fieldId}`, "AJAXHandler");
+                    Logger.logInfo(`Stale fetchSuggestions() response ignored for ${fieldId}`, "AJAXHandler",formEl.id);
                     return;
                 }
                 if (!res.ok) {
@@ -362,13 +378,13 @@ import {Logger} from "./logger";
                 if (!Array.isArray(data)) {
                     throw new Error("Unexpected payload");
                 }
+                Logger.logInfo(`Successfully fetched suggestions for ${fieldId}`, "AJAXHandler", formEl.id);
 
                 suggestions = data as string[];
             }
             catch (err) {
                 Logger.logWarning(
-                    `Could not load API suggestions for ${fieldId}: ${String(err)} — falling back.`,
-                    "AJAXHandler"
+                    `Could not load API suggestions for ${fieldId}: ${String(err)} — falling back.`, "AJAXHandler",formEl.id
                 );
 
                 const fieldMap = (formEl as any).__fieldMap;
@@ -376,10 +392,7 @@ import {Logger} from "./logger";
                 if (Array.isArray(fieldDef?.options) && fieldDef.options.length > 0) {
                     suggestions = fieldDef.options as string[];
                 } else {
-                    Logger.logWarning(
-                        `No static options defined for ${fieldId}`,
-                        "AJAXHandler"
-                    );
+                    Logger.logError(`No static options defined for ${fieldId}`, "AJAXHandler",undefined,formEl.id);
                     suggestions = [];
                 }
                 if (!suggestions.length&&inputEl) {

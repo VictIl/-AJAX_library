@@ -1,4 +1,6 @@
 import type { LoggerConfig } from "../types";
+import { FormContextRegistry } from "../utils/formContextRegistry";
+
 /**
  * Logger - Centralized logging utility for dynamic-form-library.
  *
@@ -36,8 +38,11 @@ export class Logger {
     static logInfo(message: string, context?: string, formId?: string): void {
         Logger.defer(() => {
             if (!Logger.config.loggingEnabled) return;
+            const correlation = formId ? FormContextRegistry.get(formId)?.correlationId : undefined;
             const prefix = formId ? `[${formId}] ` : "";
-            const logMessage = `${prefix}[INFO] ${context ? `[${context}] ` : ""}${message}`;
+            const corrPart = correlation ? `(CID: ${correlation}) ` : "";
+            const logMessage = `${prefix}[INFO] ${context ? `[${context}] ` : ""}${corrPart}${message}`;
+
             console.info(logMessage);
             Logger.storeLog(logMessage, formId);
         });
@@ -53,7 +58,9 @@ export class Logger {
         Logger.defer(() => {
             if (!Logger.config.loggingEnabled) return;
             const prefix = formId ? `[${formId}] ` : "";
-            const logMessage = `${prefix}[WARNING] ${context ? `[${context}] ` : ""}${message}`;
+            const correlation = formId ? FormContextRegistry.get(formId)?.correlationId : undefined;
+            const corrPart = correlation ? `(CID: ${correlation}) ` : "";
+            const logMessage = `${prefix}[WARNING] ${context ? `[${context}] ` : ""}${corrPart}${message}`;
             console.warn(logMessage);
             Logger.storeLog(logMessage, formId);
 
@@ -68,12 +75,16 @@ export class Logger {
      * @param message Error message.
      * @param context Context string.
      * @param error Optional original error object.
+     * @param formId Optional form ID.
      */
     static logError(message: string, context?: string, error?: any, formId?: string): void {
         Logger.defer(() => {
             if (!Logger.config.loggingEnabled) return;
             const prefix = formId ? `[${formId}] ` : "";
-            const logMessage = `${prefix}[ERROR] ${context ? `[${context}] ` : ""}${message}`;
+            const correlation = formId ? FormContextRegistry.get(formId)?.correlationId : undefined;
+            const corrPart = correlation ? `(CID: ${correlation}) ` : "";
+
+            const logMessage = `${prefix}[ERROR] ${context ? `[${context}] ` : ""}${corrPart}${message}`;
             console.error(logMessage);
             if (error) console.error(error);
             Logger.storeLog(logMessage, formId);

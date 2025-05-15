@@ -22,10 +22,7 @@ export async function validateAsyncField(
 
     try {
         const result = await AJAXHandler.sendValidationRequest(
-            field.asyncValidationEndpoint,
-            field.id,
-            field.value
-        );
+            field.asyncValidationEndpoint, field.id, field.value, formId);
 
         const fieldEl = document.getElementById(field.id) as HTMLInputElement | HTMLSelectElement;
         if (!fieldEl) return false;
@@ -73,9 +70,7 @@ export function validateField(
     errorHandler?: ErrorHandler, formId?: string,  asyncPromises?: Promise<boolean>[]
 ): ValidationResult {
     const container = document.getElementById(`container-${field.id}`);
-    if (container && container.style.display === "none") {
-        return { valid: true };
-    }
+    if (container && container.style.display === "none") {return { valid: true };}
 
     if (field.type === "checkbox") {
         const checkboxEl = document.getElementById(field.id) as HTMLInputElement;
@@ -87,10 +82,8 @@ export function validateField(
     const errors: string[] = [];
 
     if (field.validations) {
-
         field.validations.forEach((rule: ValidationRule) => {
             const ruleFn = getValidationRule(rule.rule);
-
             if (!ruleFn) {
                 const message = `Unknown validation rule: ${rule.rule}`;
                 errors.push(message);
@@ -108,7 +101,6 @@ export function validateField(
     if (field.asyncValidationEndpoint && errors.length === 0 && asyncPromises) {
         asyncPromises.push(validateAsyncField(field, errorHandler, formId));
     }
-
 
     return {
         valid: errors.length === 0,
@@ -144,23 +136,20 @@ export async function validateFieldsInStep(
     container: HTMLElement,
     fieldDefs: FieldDefinition[],
     errorHandler: ErrorHandler, formId?: string
-): Promise<boolean>  {
+): Promise<boolean> {
     const fields = Array.from(container.querySelectorAll("input, select, textarea"));
     const fieldMap = new Map(fieldDefs.map(def => [def.id, def]));
     let isValid = true;
-    const asyncValidations: Promise<boolean>[] = [];
+    const asyncValidations: Promise<boolean>[]=[];
 
     fields.forEach((el) => {
         const fieldId = el.id;
         const fieldDef = fieldMap.get(fieldId);
         if (!fieldDef) return;
-
         const result = validateField(fieldDef, errorHandler, formId, asyncValidations);
 
         el.classList.toggle("valid", result.valid);
         el.classList.toggle("invalid", !result.valid);
-
-
         const errorContainer = document.querySelector(`#error-${fieldId}`) as HTMLElement;
         if (!result.valid && errorContainer) {
             errorContainer.innerText = result.errorMessage || "Invalid";

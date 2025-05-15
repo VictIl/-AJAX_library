@@ -32,6 +32,12 @@ export class LayoutRenderer {
      * @returns A map from field IDs to their rendered wrapper elements.
      */
     public render(): Map<string, HTMLElement> {
+        Logger.logInfo(
+            `Rendering ${this.formOptions?.useSteps ? "step" : "flat"} layout with ${this.layout?.length || 0} blocks`,
+            "LayoutRenderer",
+            this.formEl.id
+        );
+
         return this.formOptions?.useSteps
             ? this.renderStepLayout()
             : this.renderFlatLayout();
@@ -177,7 +183,7 @@ export class LayoutRenderer {
             if (this.devSubmitBtn) {
                 this.devSubmitBtn.style.display = this.currentStep === this.stepWrappers.length - 1 ? "inline-block" : "none";
             } else {
-                Logger.logWarning("Submit button not found in form");
+                Logger.logWarning("Submit button not found in form","LayoutEngine",this.formEl.id);
             }
         }, 0);
 
@@ -222,7 +228,7 @@ export class LayoutRenderer {
                 if (i === this.currentStep) return;
 
                 const currentStepEl = this.stepWrappers[this.currentStep];
-                const isValid = await validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!);
+                const isValid = await validateFieldsInStep(currentStepEl, this.allFieldDefs!, this.errorHandler!, this.formEl.id);
                 if (!isValid) return;
 
                 this.currentStep = i;
@@ -281,7 +287,7 @@ export class LayoutRenderer {
         nextBtn.onclick = async (e) => {
             e.preventDefault();
             const stepEl = this.stepWrappers[this.currentStep];
-            const isValid = await validateFieldsInStep(stepEl, this.allFieldDefs!, this.errorHandler!);
+            const isValid = await validateFieldsInStep(stepEl, this.allFieldDefs!, this.errorHandler!,this.formEl.id);
 
             if (!isValid) return;
 

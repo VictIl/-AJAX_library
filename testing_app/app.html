@@ -18,7 +18,7 @@
                     next: "Continue",
                     previous: "Back",
                     submit: "Confirm"
-                },
+                },clearOnSubmit:false,
                 submitUrl: "/api/submitForm"
             },
             layout: [
@@ -106,6 +106,7 @@
                         console.log("RAW SUBMIT BODY:", raw);
                         try {
                             const parsed = JSON.parse(raw);
+                            //for field "note"
                             console.log("SUBMITTED_DATA_NOTE:", parsed.note);
                         } catch (e) {
                             console.warn("Could not parse body:", e);
@@ -127,6 +128,14 @@
             }
 
             if (url.startsWith("/api/fruits")) {
+                const breakMode = document.body.getAttribute('data-test-break-fruits');
+                if (breakMode === 'true') {
+                    console.error('Dev caught: Simulated AJAX failure for ajaxSelect');
+                    return Promise.resolve(new Response(null, {
+                        status: 500,
+                        statusText: "Simulated Failure"
+                    }));
+                }
                 await new Promise(res => setTimeout(res, 300));
                 return new Response(JSON.stringify(["Apple", "Banana", "Cherry"]), { headers: { "Content-Type": "application/json" } });
             }

@@ -93,7 +93,7 @@ export class ErrorHandler {
      */
     reportDevError(error: unknown) {
         if (this.config.enableLogging) {
-            Logger.logError(error instanceof Error ? error.message : String(error), "ErrorHandler", error);
+            Logger.logError(error instanceof Error ? error.message : String(error), "ErrorHandler", error, this.formEl.id);
         }
         if (this.config.developerErrorCallback && error instanceof Error) {
             this.config.developerErrorCallback(error);

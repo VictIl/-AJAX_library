@@ -1,10 +1,10 @@
 import { Logger } from "../../src/formProcessing/logger";
+import {FormContextRegistry} from "../../src/utils/formContextRegistry";
 
 describe("Logger", () => {
     let consoleInfoSpy: jest.SpyInstance;
     let consoleWarnSpy: jest.SpyInstance;
     let consoleErrorSpy: jest.SpyInstance;
-    let localStorageMock: Storage;
 
     beforeEach(() => {
         consoleInfoSpy = jest.spyOn(console, "info").mockImplementation(() => {});
@@ -73,5 +73,24 @@ describe("Logger", () => {
         Logger.configure({ loggingEnabled: false });
         Logger.logInfo("This should not appear");
         expect(consoleInfoSpy).not.toHaveBeenCalled();
+    });
+    it("logs messages with correlation ID (formId context)", () => {
+        const formId = "testForm";
+        const fakeCorrelationId = "cid-1234";
+        FormContextRegistry.set(formId, {
+            formId,
+            correlationId: fakeCorrelationId,
+            formEl: document.createElement("form")
+        });
+
+        Logger.logInfo("Correlated info", "LoggerTest", formId);
+        expect(consoleInfoSpy).toHaveBeenCalledWith(
+            `[${formId}] [INFO] [LoggerTest] (CID: ${fakeCorrelationId}) Correlated info`
+        );
+        // checking that localStorage key includes formId
+        expect(localStorage.setItem).toHaveBeenCalledWith(
+            `logs-${formId}`,
+            expect.stringContaining("Correlated info")
+        );
     });
 });

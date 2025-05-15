@@ -17,6 +17,7 @@ export default {
     dir: 'dist',
     format: 'esm',
     entryFileNames: '[name].js',
+    chunkFileNames: '[name].js',
     sourcemap: true,
   },
   plugins: [
@@ -33,6 +34,6 @@ export default {
       targets: [
         { src: 'public/*.css', dest: 'dist/styles' }
       ]
-    })
+    }),
   ],
 };

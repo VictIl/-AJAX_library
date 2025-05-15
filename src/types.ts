@@ -36,6 +36,11 @@ export interface LayoutBlock {
         fields: string[];
     }[];
 }
+export interface FormContext {
+    formId: string;
+    correlationId: string;
+    formEl: HTMLFormElement;
+}
 
 export interface FormOptions {
     submitUrl?: string;

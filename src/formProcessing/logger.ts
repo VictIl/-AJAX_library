@@ -19,12 +19,13 @@ export class Logger {
     static configure(config: LoggerConfig) {
         Logger.config = config;
         Logger.isConfigured = true;
-
+        // replaying any logs that happened before configuration
         Logger.deferredLogs.forEach(fn => fn());
         Logger.deferredLogs = [];
     }
 
     private static defer(fn: () => void) {
+        // queueing logs until logger is ready
         if (Logger.isConfigured) fn();
         else Logger.deferredLogs.push(fn);
     }
@@ -42,8 +43,8 @@ export class Logger {
             const prefix = formId ? `[${formId}] ` : "";
             const corrPart = correlation ? `(CID: ${correlation}) ` : "";
             const logMessage = `${prefix}[INFO] ${context ? `[${context}] ` : ""}${corrPart}${message}`;
-
             console.info(logMessage);
+            // saving info log for debugging
             Logger.storeLog(logMessage, formId);
         });
     }
@@ -63,7 +64,7 @@ export class Logger {
             const logMessage = `${prefix}[WARNING] ${context ? `[${context}] ` : ""}${corrPart}${message}`;
             console.warn(logMessage);
             Logger.storeLog(logMessage, formId);
-
+            // promoting warning to error if configured
             if (Logger.config.forwardWarningsAsErrors) {
                 Logger.callDevCallback(new Error(logMessage));
             }
@@ -88,7 +89,7 @@ export class Logger {
             console.error(logMessage);
             if (error) console.error(error);
             Logger.storeLog(logMessage, formId);
-
+            // ensuring error callback always receives an Error instance
             const toSend = error instanceof Error ? error : new Error(logMessage);
             Logger.callDevCallback(toSend);
         });

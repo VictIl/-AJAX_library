@@ -20,54 +20,43 @@ import {ErrorHandler} from "../../formProcessing/errorHandler";
  * @throws Error if the specified container element is not found in the DOM.
  */
 export function mountForm(
-    container: HTMLElement | string,
-    schemaJson: any,
-    formData: Record<string, any> = {},
+    container: HTMLElement | string, schemaJson: any, formData: Record<string, any> = {},
     initOptions?: LibraryConfig
 ): HTMLFormElement {
+    // resolve container reference from string or use HTMLElement directly
     const containerEl = typeof container === "string"
-        ? document.getElementById(container)
-        : container;
+        ? document.getElementById(container) : container;
 
     if (!containerEl) {
         throw new Error(`Container element '${container}' not found.`);
     }
-
-    if (!FormLibrary.isInitialized && initOptions) {
-        FormLibrary.init(initOptions);
-    }
+    if (!FormLibrary.isInitialized && initOptions) {FormLibrary.init(initOptions);}
 
     const parsedSchema = FormLibrary.parseSchema(schemaJson);
-
     const formEl = FormLibrary.generateForm(parsedSchema, formData) as HTMLFormElement;
 
     //auto-submit if formOptions.submitUrl exists
-    const submitUrl = parsedSchema.formOptions?.submitUrl;
+    const submitUrl=parsedSchema.formOptions?.submitUrl;
     if (submitUrl) {
         formEl.addEventListener("formSubmitted", async (e: Event) => {
             e.preventDefault();
             const isValid = !formEl.querySelector(".invalid");
             if (!isValid) return;
-
             try {
                 await FormLibrary.submitForm(
-                    formEl,
-                    submitUrl,
-                    undefined,
+                    formEl, submitUrl, undefined,
                     (err) => {
                         const errorHandler = new ErrorHandler(formEl);
                         errorHandler.showFormError(`Sorry, something went wrong: ${err}`);
                      }
                 );
-
             } catch (err) {
                 console.warn("Form submission failed:", err);
             }
         });
     }
-
+    // replace container contents with the new form
     containerEl.innerHTML = "";
     containerEl.appendChild(formEl);
-
     return formEl;
 }

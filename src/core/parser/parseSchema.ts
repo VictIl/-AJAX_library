@@ -34,6 +34,7 @@ export function parseSchema(jsonConfig: any): ParsedSchema {
                 Logger.logWarning(`Skipping field '${field.id}' with missing type`, "parseSchema",jsonConfig.formId);
                 return null;
             }
+            // skipping fields not used in layout
             if (jsonConfig.layout && layoutFieldIds.size && !layoutFieldIds.has(field.id)) {
                 Logger.logWarning(`Field '${field.id}' is defined in 'fields' but not used in layout. It will be ignored.`, "parseSchema", jsonConfig.formId);
                 return null;

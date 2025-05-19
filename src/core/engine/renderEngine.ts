@@ -98,161 +98,161 @@ export function createFieldElement(fieldDef: FieldDefinition): HTMLElement {
             </svg>
 
         `;
+        // toggling between password and text visibility on click
+        toggle.addEventListener("click", () => {
+            const isHidden = passwordInput.getAttribute("type") === "password";
+            passwordInput.type = passwordInput.type === "password" ? "text" : "password";
+            toggle.classList.toggle("showing", isHidden);
+        });
 
-            toggle.addEventListener("click", () => {
-                const isHidden = passwordInput.getAttribute("type") === "password";
-                passwordInput.type = passwordInput.type === "password" ? "text" : "password";
-                toggle.classList.toggle("showing", isHidden);
+        passwordWrapper.appendChild(passwordInput);
+        passwordWrapper.appendChild(toggle);
+
+        fieldEl = passwordWrapper;
+        break;
+
+    case "radio":
+        fieldEl = document.createElement("div");
+        fieldEl.id = fieldDef.id;
+        fieldEl.classList.add("radio-wrapper");
+
+        if (fieldDef.options && fieldDef.options.length > 0) {
+            fieldDef.options.forEach(option => {
+                const sanitizedOption = String(option).trim();
+
+                const radioWrapper = document.createElement("label");
+                radioWrapper.classList.add("radio-option");
+
+                const radio = document.createElement("input");
+                radio.type = "radio";
+                radio.name = fieldDef.id;
+                radio.value = sanitizedOption;
+                radio.id = `${fieldDef.id}-${sanitizedOption}`;
+
+                radioWrapper.appendChild(radio);
+                radioWrapper.appendChild(document.createTextNode(sanitizedOption));
+
+                fieldEl.appendChild(radioWrapper);
             });
+        }else if(fieldDef.dataEndpoint){
+            // adding a hidden placeholder radio input to avoid validation issues
+            const placeholder = document.createElement("input");
+            placeholder.type = "radio";
+            placeholder.name = fieldDef.id;
+            placeholder.style.display = "none";
+            fieldEl.appendChild(placeholder);
 
-            passwordWrapper.appendChild(passwordInput);
-            passwordWrapper.appendChild(toggle);
+        } else {
+            Logger.logWarning("Radio field has no options.");
+        }
+        break;
+    case "textarea":
+        const ta = document.createElement("textarea");
+        ta.id = fieldDef.id;
+        ta.classList.add("textarea-input");
+        ta.rows = 4;
+        fieldEl = ta;
+        break;
 
-            fieldEl = passwordWrapper;
-            break;
+    case "select":
+        fieldEl = document.createElement("select");
+        fieldEl.id = fieldDef.id;
 
-        case "radio":
-            fieldEl = document.createElement("div");
-            fieldEl.id = fieldDef.id;
-            fieldEl.classList.add("radio-wrapper");
-
-            if (fieldDef.options && fieldDef.options.length > 0) {
-                fieldDef.options.forEach(option => {
-                    const sanitizedOption = String(option).trim();
-
-                    const radioWrapper = document.createElement("label");
-                    radioWrapper.classList.add("radio-option");
-
-                    const radio = document.createElement("input");
-                    radio.type = "radio";
-                    radio.name = fieldDef.id;
-                    radio.value = sanitizedOption;
-                    radio.id = `${fieldDef.id}-${sanitizedOption}`;
-
-                    radioWrapper.appendChild(radio);
-                    radioWrapper.appendChild(document.createTextNode(sanitizedOption));
-
-                    fieldEl.appendChild(radioWrapper);
-                });
-            }else if(fieldDef.dataEndpoint){
-                const placeholder = document.createElement("input");
-                placeholder.type = "radio";
-                placeholder.name = fieldDef.id;
-                placeholder.style.display = "none";
-                fieldEl.appendChild(placeholder);
-
-            } else {
-                Logger.logWarning("Radio field has no options.");
-            }
-            break;
-        case "textarea":
-            const ta = document.createElement("textarea");
-            ta.id = fieldDef.id;
-            ta.classList.add("textarea-input");
-            ta.rows = 4;
-            fieldEl = ta;
-            break;
-
-        case "select":
-            fieldEl = document.createElement("select");
-            fieldEl.id = fieldDef.id;
-
-            if (fieldDef.options) {
-                fieldDef.options.forEach(option => {
-                    const optionEl = document.createElement("option");
-                    optionEl.value = option;
-                    optionEl.innerText = option;
-                    fieldEl.appendChild(optionEl);
-                });
-            } else {
-                Logger.logWarning(`Dropdown '${fieldDef.id}' has no options defined`, "renderFormEngine");
-            }
-            break;
-
-        case "image": {
-            fieldEl = document.createElement("input");
-            fieldEl.setAttribute("type", "file");
-            fieldEl.id = fieldDef.id;
-            fieldEl.setAttribute("accept", fieldDef.accept || "image/*");
-
-            if (fieldDef.options?.includes("multiple")) {
-                fieldEl.setAttribute("multiple", "true");
-            }
-
-            const previewContainer = document.createElement("div");
-            previewContainer.id = `preview-${fieldDef.id}`;
-            previewContainer.classList.add("image-preview-container");
-
-            const base64Images: string[] = [];
-
-            const renderPreviews = () => {
-                previewContainer.innerHTML = "";
-                base64Images.forEach((base64, index) => {
-                    const wrapper = document.createElement("div");
-                    wrapper.style.position = "relative";
-                    wrapper.style.display = "inline-block";
-                    wrapper.classList.add("image-preview-container");
-
-                    const img = document.createElement("img");
-                    img.className = "image-preview";
-                    img.src = base64;
-
-                    const removeBtn = document.createElement("button");
-                    removeBtn.innerText="X";
-                    removeBtn.classList.add("image-remove-btn");
-                    removeBtn.onclick=(e) => {
-                        e.preventDefault();
-                        base64Images.splice(index, 1);
-                        renderPreviews();
-                        const input = fieldEl as HTMLInputElement;
-                        const dt = new DataTransfer();
-                        const currentFiles = Array.from(input.files || []);
-                        currentFiles.forEach((file, i) => {
-                            if(i!==index) {dt.items.add(file);}
-                        });
-                        input.files=dt.files;
-                        fieldDef.value = [...base64Images];
-                        (fieldEl as any)._onChange?.();
-                    };
-
-                    wrapper.append(img, removeBtn);
-                    previewContainer.appendChild(wrapper);
-                });
-            };
-
-            fieldEl.addEventListener("change", (e) => {
-                base64Images.length = 0;
-                previewContainer.innerHTML = "";
-
-                const files = Array.from((e.target as HTMLInputElement).files || []);
-                const dt = new DataTransfer();
-
-                files.forEach((file, index) => {
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                        const base64 = reader.result as string;
-                        base64Images.push(base64);
-                        fieldDef.value = [...base64Images];
-                        renderPreviews();
-                        (fieldEl as any)._onChange?.();
-                    };
-                    reader.readAsDataURL(file);
-                });
+        if (fieldDef.options) {
+            fieldDef.options.forEach(option => {
+                const optionEl = document.createElement("option");
+                optionEl.value = option;
+                optionEl.innerText = option;
+                fieldEl.appendChild(optionEl);
             });
+        } else {
+            Logger.logWarning(`Dropdown '${fieldDef.id}' has no options defined`, "renderFormEngine");
+        }
+        break;
 
-            (fieldEl as any).getImages = () => base64Images;
+    case "image": {
+        fieldEl = document.createElement("input");
+        fieldEl.setAttribute("type", "file");
+        fieldEl.id = fieldDef.id;
+        fieldEl.setAttribute("accept", fieldDef.accept || "image/*");
 
-            fieldContainer.appendChild(fieldEl);
-            fieldContainer.appendChild(previewContainer);
-            break;
+        if (fieldDef.options?.includes("multiple")) {
+            fieldEl.setAttribute("multiple", "true");
         }
 
+        const previewContainer = document.createElement("div");
+        previewContainer.id = `preview-${fieldDef.id}`;
+        previewContainer.classList.add("image-preview-container");
 
-        default:
-            Logger.logWarning(`Unrecognized field type '${fieldDef.type}' for field '${fieldDef.id}'`, "renderFormEngine");
-            fieldEl = document.createElement("input");
-            fieldEl.setAttribute("type", "text");
-            fieldEl.id = fieldDef.id;
+        const base64Images: string[] = [];
+
+        const renderPreviews = () => {
+            previewContainer.innerHTML = "";
+            base64Images.forEach((base64, index) => {
+                const wrapper = document.createElement("div");
+                wrapper.style.position = "relative";
+                wrapper.style.display = "inline-block";
+                wrapper.classList.add("image-preview-container");
+
+                const img = document.createElement("img");
+                img.className = "image-preview";
+                img.src = base64;
+
+                const removeBtn = document.createElement("button");
+                removeBtn.innerText="X";
+                removeBtn.classList.add("image-remove-btn");
+                removeBtn.onclick=(e) => {
+                    e.preventDefault();
+                    base64Images.splice(index, 1);
+                    renderPreviews();
+                    const input = fieldEl as HTMLInputElement;
+                    const dt = new DataTransfer();
+                    const currentFiles = Array.from(input.files || []);
+                    currentFiles.forEach((file, i) => {
+                        if(i!==index) {dt.items.add(file);}
+                    });
+                    input.files=dt.files;
+                    fieldDef.value = [...base64Images];
+                    (fieldEl as any)._onChange?.();
+                };
+
+                wrapper.append(img, removeBtn);
+                previewContainer.appendChild(wrapper);
+            });
+        };
+
+        fieldEl.addEventListener("change", (e) => {
+            base64Images.length = 0;
+            previewContainer.innerHTML = "";
+
+            const files = Array.from((e.target as HTMLInputElement).files || []);
+            const dt = new DataTransfer();
+
+            files.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const base64 = reader.result as string;
+                    base64Images.push(base64);
+                    fieldDef.value = [...base64Images];
+                    renderPreviews();
+                    (fieldEl as any)._onChange?.();
+                };
+                reader.readAsDataURL(file);
+            });
+        });
+        // expose method to retrieve selected image base64 strings
+        (fieldEl as any).getImages = () => base64Images;
+
+        fieldContainer.appendChild(fieldEl);
+        fieldContainer.appendChild(previewContainer);
+        break;
+    }
+
+    default:
+        Logger.logWarning(`Unrecognized field type '${fieldDef.type}' for field '${fieldDef.id}'`, "renderFormEngine");
+        fieldEl = document.createElement("input");
+        fieldEl.setAttribute("type", "text");
+        fieldEl.id = fieldDef.id;
     }
     if (fieldDef.label) {
 

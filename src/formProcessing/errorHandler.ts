@@ -58,7 +58,6 @@ export class ErrorHandler {
     showFormError(errorOrMessage: string | Error) {
         const message =
             errorOrMessage instanceof Error ? errorOrMessage.message : errorOrMessage;
-
         let banner = this.formEl.querySelector(".form-banner");
         if (this.config.enableLogging)Logger.logError(`Form error shown: ${message}`, "ErrorHandler");
 

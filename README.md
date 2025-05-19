@@ -1,12 +1,13 @@
 # AJAX Form Generation Library
 
-A lightweight, modular, and extensible form rendering library for dynamic form generation using JSON schemas and real-time AJAX updates.
+A lightweight, modular, and extensible library for dynamic form generation using JSON schemas and real-time AJAX updates.
 
 ---
 ## Contents
 
 - [React Usage](#react-usage)
 - [Universal Usage: mountForm (Vanilla / Vue / Angular)](#universal-usage-mountform-vanilla--vue--angular)
+- [Manual Control](#manual-control)
 - [Templates & Theming](#templates--theming)
 - [Schema Structure](#schema-structure)
 - [Field Definition](#field-definition)
@@ -25,48 +26,12 @@ A lightweight, modular, and extensible form rendering library for dynamic form g
 ---
 ## Getting Started 
 
-### Manual Control
-
-```ts
-import { FormLibrary } from "dynamic-form-library";
-import "dynamic-form-library/styles/library.css"; // Optional, but highly recommended
-
-// Optional: initialize with global config
-FormLibrary.init({
-  loggingEnabled: true,
-  developerErrorCallback: (err) => console.warn("Dev caught:", err.message),
-  forwardWarningsAsErrors: false,
-  stateRepository: new FormLibrary.DefaultLocalRepository()
-});
-
-// Parse your JSON schema
-const parsedSchema = FormLibrary.parseSchema(formSchema);
-
-// Render the form
-const form = FormLibrary.generateForm(parsedSchema, {});
-// Attach submit listener
-form.addEventListener("formSubmitted", async (e) => {
-    e.preventDefault();
-    try { 
-        const result = await FormLibrary.submitForm(form, "http://your-api/submit-link");
-        console.log("Submission succeeded:", result);
-    } catch (err) {
-        console.warn("Manual submission error:", err);
-    }
-    
-});
-
-document.body.appendChild(form);
-```
-
----
-
 ## React Usage
 
 ```tsx
 import { useState } from "react";
 import { useFormGenerator } from "dynamic-form-library/react";
-import "dynamic-form-library/styles/library.css"; // Optional, but highly recommended
+import "dynamic-form-library/styles/library.css";  
 
 // Step 1: Set up external state (optional)
 const [formData, setFormData] = useState<Record<string, unknown>>({});
@@ -113,14 +78,14 @@ const defaultConfig = {
   stateRepository: new FormLibrary.DefaultLocalRepository() 
 };
 ```
-- If you dont want to save form state set `stateRepository: new FormLibrary.NoStateRepository()`.
+- If you don't want to save form state set `stateRepository: new FormLibrary.NoStateRepository()`.
 ---
 
 ## Universal Usage: mountForm (Vanilla / Vue / Angular)
 
 ```ts
 import { mountForm, /* optionally */ FormLibrary } from "dynamic-form-library";
-import "dynamic-form-library/styles/library.css"; // Optional, but highly recommended
+import "dynamic-form-library/styles/library.css";  
 
 // Mounts the form into a container using the raw schema
 mountForm(
@@ -145,9 +110,45 @@ const defaultConfig = {
   stateRepository: new FormLibrary.DefaultLocalRepository() 
 };
 ```
-- If you dont want to save form state set `stateRepository: new FormLibrary.NoStateRepository()`.
+- If you don't want to save form state set `stateRepository: new FormLibrary.NoStateRepository()`.
 - If `formOptions.submitUrl` is defined, submission is automatic via `FormLibrary.submitForm()`.
 - Works out-of-the-box in any framework with a DOM reference (e.g. Vue ref, Angular ViewChild).
+---
+### Manual Control
+This method gives you low-level control and is useful when building your own wrapper 
+or testing advanced behaviors.
+
+```ts
+import { FormLibrary } from "dynamic-form-library";
+import "dynamic-form-library/styles/library.css";  
+
+// Optional: initialize with global config
+FormLibrary.init({
+  loggingEnabled: true,
+  developerErrorCallback: (err) => console.warn("Dev caught:", err.message),
+  forwardWarningsAsErrors: false,
+  stateRepository: new FormLibrary.DefaultLocalRepository()
+});
+
+// Parse your JSON schema
+const parsedSchema = FormLibrary.parseSchema(formSchema);
+
+// Render the form
+const form = FormLibrary.generateForm(parsedSchema, {});
+// Attach submit listener
+form.addEventListener("formSubmitted", async (e) => {
+    e.preventDefault();
+    try { 
+        const result = await FormLibrary.submitForm(form, "http://your-api/submit-link");
+        console.log("Submission succeeded:", result);
+    } catch (err) {
+        console.warn("Manual submission error:", err);
+    }
+    
+});
+
+document.body.appendChild(form);
+```
 ---
 ##  Templates & Theming
 
@@ -194,7 +195,7 @@ schemaStructure={
               "previous": "Back",
               "submit": "Submit"
          },
-        "clearOnSubmit": false,            // Clears form state after successful submission
+        "clearOnSubmit": true,            // Clears form state after successful submission
         "messageOnSubmit":"string"         // Shows when user submitted form
   }
 }
@@ -376,7 +377,7 @@ console.log(formEl.dataset.correlationId);
 
 // access correlationId with useFormGenerator
 const { ref } = useFormGenerator(/*params*/);
-console.log(ref.current?.dataset.correlationId);
+console.log(ref.current?.querySelector('form')?.dataset.correlationId);
 
 ```
 ---

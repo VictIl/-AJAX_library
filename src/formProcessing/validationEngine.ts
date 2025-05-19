@@ -19,10 +19,8 @@ export async function validateAsyncField(
     formId?: string
 ): Promise<boolean> {
     if (!field.asyncValidationEndpoint) return true;
-
     try {
-        const result = await AJAXHandler.sendValidationRequest(
-            field.asyncValidationEndpoint, field.id, field.value, formId);
+        const result = await AJAXHandler.sendValidationRequest(field.asyncValidationEndpoint, field.id, field.value, formId);
 
         const fieldEl = document.getElementById(field.id) as HTMLInputElement | HTMLSelectElement;
         if (!fieldEl) return false;
@@ -36,12 +34,10 @@ export async function validateAsyncField(
                 errorContainer.innerText = result.errorMessage || "Async validation failed";
                 errorContainer.style.display = "inline-block";
             }
-
             errorHandler?.showFieldError(field.id, result.errorMessage || "Async validation failed");
             Logger.logWarning(`Async validation failed for field '${field.id}'`, "validateAsyncField", formId);
             return false;
         } else {
-
             fieldEl.classList.remove("invalid");
             fieldEl.classList.add("valid");
             fieldEl.style.borderColor = "green";
@@ -70,20 +66,21 @@ export function validateField(
     errorHandler?: ErrorHandler, formId?: string,  asyncPromises?: Promise<boolean>[]
 ): ValidationResult {
     const container = document.getElementById(`container-${field.id}`);
+    // skipping validation for hidden fields
     if (container && container.style.display === "none") {return { valid: true };}
-
-    if (field.type === "checkbox") {
+    if (field.type==="checkbox") {
         const checkboxEl = document.getElementById(field.id) as HTMLInputElement;
         field.value = checkboxEl?.checked || false;
-    }else if (field.type === "radio") {
-        const checked = document.querySelector(`input[type="radio"][name="${field.id}"]:checked`) as HTMLInputElement;
+    }else if (field.type==="radio"){
+        const checked=document.querySelector(`input[type="radio"][name="${field.id}"]:checked`) as HTMLInputElement;
         field.value = checked?.value || "";
     }
-    const errors: string[] = [];
+    const errors: string[]=[];
 
     if (field.validations) {
         field.validations.forEach((rule: ValidationRule) => {
             const ruleFn = getValidationRule(rule.rule);
+            // warning if rule is not registered
             if (!ruleFn) {
                 const message = `Unknown validation rule: ${rule.rule}`;
                 errors.push(message);
@@ -99,6 +96,7 @@ export function validateField(
         });
     }
     if (field.asyncValidationEndpoint && errors.length === 0 && asyncPromises) {
+        // trigger async validation only if sync validation passed
         asyncPromises.push(validateAsyncField(field, errorHandler, formId));
     }
 
@@ -138,6 +136,7 @@ export async function validateFieldsInStep(
     errorHandler: ErrorHandler, formId?: string
 ): Promise<boolean> {
     const fields = Array.from(container.querySelectorAll("input, select, textarea"));
+    // creating quick lookup for field definitions
     const fieldMap = new Map(fieldDefs.map(def => [def.id, def]));
     let isValid = true;
     const asyncValidations: Promise<boolean>[]=[];
@@ -160,6 +159,7 @@ export async function validateFieldsInStep(
             errorContainer.style.display = "none";
         }
     });
+    // waiting for all async rules to finish before final result
     await Promise.all(asyncValidations)
     return isValid;
 }

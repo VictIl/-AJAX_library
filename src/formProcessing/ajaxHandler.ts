@@ -39,23 +39,20 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
         try {
             const headers = {...this.globalHeaders};
             const csrf = this.getCSRFToken();
+            // attaching CSRF token if available
             if (csrf) headers["X-CSRF-Token"] = csrf;
             const correlationId = formId
                 ? FormContextRegistry.get(formId)?.correlationId : undefined;
-
-            if (correlationId) {
-                headers['X-Correlation-ID'] = correlationId;
-            }
+            if (correlationId) {headers['X-Correlation-ID'] = correlationId;}
+            // sending POST request with timeout handling
             const res = await this.fetchWithTimeout(url, {
-                method: "POST",
-                headers,
-                body: JSON.stringify(payload)
+                method: "POST", headers, body: JSON.stringify(payload)
             });
+            // logging and throwing error if response is not ok
             if (!res.ok) {
                 Logger.logError(`POST to ${url} failed with status ${res.status}`, "AJAXHandler",undefined,formId);
                 throw new Error(`HTTP ${res.status}`);
             }
-
             try {
                 return await res.json();
             } catch (jsonErr) {
@@ -87,7 +84,6 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
     static getCSRFToken(): string | null {
         const tokenMeta = document.querySelector('meta[name="csrf-token"]');
         if (tokenMeta) return tokenMeta.getAttribute("content");
-
         const csrfCookie = document.cookie.split("; ").find(row => row.startsWith("XSRF-TOKEN="));
         return csrfCookie ? csrfCookie.split("=")[1] : null;
     }
@@ -113,6 +109,7 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                 return await this.fetchWithTimeout(url, options);
             } catch (err) {
                 lastError = err;
+                // wait before retrying
                 await new Promise((res) => setTimeout(res, delay));
             }
         }
@@ -142,7 +139,7 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
     ): Promise<void> {
         const selectEl = formEl.querySelector(`select#${targetFieldId}`) as HTMLSelectElement;
         const radioWrapper = formEl.querySelector(`div#${targetFieldId}`);
-
+        // show "Loading options..." in select field while fetching
         if(selectEl){
             const loadingOption = document.createElement("option");
             loadingOption.value = "";
@@ -156,14 +153,16 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
             loadingText.innerText = "Loading options...";
             radioWrapper.appendChild(loadingText);
         }
+        // inserting actual value into the endpoint template
         const endpoint = endpointTemplate.replace("{{value}}", encodeURIComponent(value));
         if (!endpoint) {Logger.logWarning(`fetchOptionsWithValue called with invalid endpoint for ${targetFieldId}`, "AJAXHandler", formEl.id);
             return;
         }
-
+        // debounce: cancel any existing delayed call
         if (this.debounceMap[targetFieldId]) {
             clearTimeout(this.debounceMap[targetFieldId]);
         }
+        // generating and storing a new request token
         const token = Date.now();
         AJAXHandler.requestTokens[targetFieldId] = token;
         this.debounceMap[targetFieldId] = setTimeout(async () => {
@@ -185,12 +184,12 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                 }
                 options = data as string[];
                 Logger.logInfo(`Successfully fetched options for ${targetFieldId}`, "AJAXHandler", formEl.id);
-
             } catch (err) {
                 Logger.logWarning(
                     `Could not load API options for ${targetFieldId}: ${String(err)} — falling back.`,
                     "AJAXHandler", formEl.id
                 );
+                // fallback to static schema-defined options if fetch fails
                 const fieldMap = (formEl as any).__fieldMap;
                 const fieldDef = fieldMap?.[targetFieldId];
                 if (Array.isArray(fieldDef?.options) && fieldDef.options.length > 0) {
@@ -261,11 +260,8 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                     radio.name = targetFieldId;
                     radio.value = opt;
 
-                    if (savedValue === opt) {
-                        radio.checked = true;
-                    }
+                    if (savedValue === opt) {radio.checked = true;}
                     radio.id = radioId;
-
                     const label = document.createElement("label");
                     label.setAttribute("for", radioId);
                     label.classList.add("radio-option");
@@ -273,14 +269,12 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                     label.appendChild(document.createTextNode(opt));
 
                     radioWrapper.appendChild(label);
-
                 });
 
                 const radios = radioWrapper.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${targetFieldId}"]`);
                 const updateFn = (formEl as any).__fieldUpdateMap?.[targetFieldId];
-
                 let selectedValue: string | undefined = undefined;
-
+                // try restoring previously saved value, otherwise use first available
                 if (savedValue && options.includes(savedValue)) {
                     selectedValue = savedValue;
                 } else if (radios.length > 0) {
@@ -348,11 +342,10 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
             endpoint = endpoint.replace("{{parentValue}}", encodeURIComponent(parentValue || ""));
         }
         endpoint = endpoint.replace("{{value}}", encodeURIComponent(input));
-
         if (!endpoint) {Logger.logWarning(`fetchSuggestions called with invalid endpoint for ${fieldId}`, "AJAXHandler", formEl.id);
             return;
         }
-
+        // cancelling any existing debounce before scheduling a new fetch
         if (this.debounceMap[fieldId]) clearTimeout(this.debounceMap[fieldId]);
         let activeIndex = -1;
         const token = Date.now();
@@ -361,7 +354,6 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
         this.debounceMap[fieldId] = setTimeout(async () => {
             if (!document.body.contains(formEl)) return;
             let suggestions: string[] = [];
-
             try {
                 const res = await this.retryableFetch(endpoint, { method: "GET" }, 2, 300, formEl.id);
 
@@ -370,14 +362,9 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                     Logger.logInfo(`Stale fetchSuggestions() response ignored for ${fieldId}`, "AJAXHandler",formEl.id);
                     return;
                 }
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status}`);
-                }
-
+                if (!res.ok) {throw new Error(`HTTP ${res.status}`);}
                 const data = await res.json();
-                if (!Array.isArray(data)) {
-                    throw new Error("Unexpected payload");
-                }
+                if (!Array.isArray(data)) {throw new Error("Unexpected payload");}
                 Logger.logInfo(`Successfully fetched suggestions for ${fieldId}`, "AJAXHandler", formEl.id);
 
                 suggestions = data as string[];
@@ -402,10 +389,8 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
 
             }
             if (!inputEl) return;
-
-            if (document.activeElement !== inputEl) {
-                return;
-            }
+            // not rendering suggestions if user already moved focus away
+            if (document.activeElement !== inputEl) {return;}
 
             let dropdown = formEl.querySelector(`.custom-dropdown[data-for="${fieldId}"]`) as HTMLDivElement;
             if (!dropdown) {
@@ -413,7 +398,6 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                 dropdown.className = "custom-dropdown";
                 dropdown.dataset.for = fieldId;
                 formEl.appendChild(dropdown);
-
                 setupDropdownAutoClose(dropdown, inputEl);
             }
             if (!dropdown.parentElement || dropdown.parentElement !== inputEl.parentElement) {
@@ -481,20 +465,18 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
                             if (selected) selected.dispatchEvent(new MouseEvent("click"));
                         }
                     };
-
                 }
-
             }
         }, 300);
 
         function setupDropdownAutoClose(dropdownEl: HTMLElement, inputEl: HTMLInputElement) {
+            // closes dropdown when clicking outside the input or dropdown
             const onClickOutside = (event: MouseEvent) => {
                 if (!dropdownEl.contains(event.target as Node) && event.target !== inputEl) {
                     dropdownEl.style.display = "none";
                     document.removeEventListener("mousedown", onClickOutside);
                 }
             };
-
             inputEl.addEventListener("focus", () => {
                 dropdownEl.style.display = "block";
                 setTimeout(() => document.addEventListener("mousedown", onClickOutside), 0);
@@ -502,9 +484,7 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
 
             inputEl.addEventListener("blur", () => {
                 setTimeout(() => {
-                    if (!dropdownEl.matches(":hover")) {
-                        dropdownEl.style.display = "none";
-                    }
+                    if (!dropdownEl.matches(":hover")) {dropdownEl.style.display = "none";}
                 }, 150);
             });
         }
@@ -529,10 +509,6 @@ import {FormContextRegistry} from "../utils/formContextRegistry";
         const timeoutPromise = new Promise<Response>((_, reject) => {
             setTimeout(() => reject(new Error(`Fetch timeout after ${AJAXHandler.globalTimeout}ms`)), AJAXHandler.globalTimeout);
         });
-
-        return Promise.race([
-            fetch(url, options),
-            timeoutPromise
-        ]) as Promise<Response>;
+        return Promise.race([fetch(url, options), timeoutPromise]) as Promise<Response>;
     }
 }

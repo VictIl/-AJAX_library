@@ -36,24 +36,19 @@ interface UseFormGeneratorOptions {
  * @param externalState - Optional `[formData, setFormData]` pair for controlled input.
  * @returns Object with container ref, form data, validation status, and helpers.
  */
-export function useFormGenerator({
-                                     schema,
-                                     initOptions,
-                                     onSubmit,
-                                     onChange,
-                                     externalState
+export function useFormGenerator({schema, initOptions, onSubmit, onChange, externalState
                                  }: UseFormGeneratorOptions) {
     const containerRef = useRef<HTMLDivElement>(null);
+    // uses external form state if provided, otherwise creates internal state
     const [formData, setFormData] = externalState || useState<Record<string, any>>({});
-    const [isValid, setIsValid] = useState(true);
-
-
+    const [isValid, setIsValid] = useState<boolean | null>(null);
+    // used to compare and sync internal/external state when form changes
     const [internalData, setInternalData] = useState<Record<string, any>>({});
-    const [externalData, setExternalData] = externalState ?? [];
+    const [externalData, setExternalData]=externalState ?? [];
 
     const handleUpdate = (updated: Record<string, any>) => {
-
         if (JSON.stringify(internalData) === JSON.stringify(updated)) return;
+        // update external state if needed
         setInternalData(updated);
         if (setExternalData && JSON.stringify(externalData) !== JSON.stringify(updated)) {
             setExternalData(updated);
@@ -61,41 +56,40 @@ export function useFormGenerator({
         onChange?.(updated);
     };
 
-    if (!FormLibrary.isInitialized && initOptions) {
-          FormLibrary.init(initOptions);
-    }
+    if (!FormLibrary.isInitialized && initOptions) {FormLibrary.init(initOptions);}
+    // memoize parsed schema to avoid reparsing on every render
     const parsedSchema = useMemo(() => FormLibrary.parseSchema(schema), [schema]);
-
+    let valid = true;
     useEffect(() => {
         const formEl = FormLibrary.generateForm(parsedSchema, formData,{
             onFieldChange: (_updatedData, _fieldId) => handleUpdate(_updatedData),
         });
-
+        let snapshot={} ;
         formEl.addEventListener("formSubmitted", async (e: Event) => {
             e.preventDefault();
-            const isFormValid = !(formEl.querySelector(".invalid"));
-            setIsValid(isFormValid);
+            valid = !(formEl.querySelector(".invalid"));
+            // snapshotting final form data
+            snapshot={ ...(formEl as any).__formDataRef };
             const submitUrl = parsedSchema.formOptions?.submitUrl;
-            if (submitUrl && isFormValid) {
+            if (submitUrl && valid) {
                 try {
                     await FormLibrary.submitForm(
-                        formEl as HTMLFormElement,
-                        submitUrl,
-                        undefined,
+                        formEl as HTMLFormElement, submitUrl, undefined,
                         (err) => {
+                            // fallback error display if submit fails
                             const errorHandler = new ErrorHandler(formEl);
                             errorHandler.showFormError(`Sorry, something went wrong: ${err}`);
                         }
                     );
                 } catch (err) {
+                    valid=false;
                     console.warn("Form submission failed:", err);
                 }
             }
-            if (onSubmit && isFormValid) {
-                onSubmit({ ...formData });
-            }
+            setIsValid(valid);
+            if (onSubmit&&valid) {onSubmit(snapshot);}
         });
-
+        // renders form into container
         if (containerRef.current) {
             containerRef.current.innerHTML = "";
             containerRef.current.appendChild(formEl);
@@ -103,8 +97,5 @@ export function useFormGenerator({
     }, [parsedSchema]);
 
     const getFieldValue = (fieldId: string) => formData[fieldId];
-
-    return {
-        ref: containerRef, formData, isValid, getFieldValue
-    };
+    return {ref: containerRef, formData, isValid, getFieldValue};
 }

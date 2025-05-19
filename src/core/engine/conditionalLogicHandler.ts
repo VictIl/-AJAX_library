@@ -77,6 +77,7 @@ export function evaluateConditions(
     parsedSchema.fields.forEach(field => {
         if (!field.triggers?.length) return;
         const currentValue = currentFormData[field.id];
+        // collecting fields to show/hide based on matching trigger
         const matchedTrigger = field.triggers.find(trigger => {
             const expected = Array.isArray(trigger.value) ? trigger.value : [trigger.value];
             return expected.map(String).includes(String(currentValue));
@@ -85,21 +86,21 @@ export function evaluateConditions(
             matchedTrigger.showFields?.forEach(f => fieldsToShow.add(f));
             matchedTrigger.hideFields?.forEach(f => fieldsToHide.add(f));
         } else {
-        //only applying hides if no one else claimed to show it
-        field.triggers.forEach(trigger => {
-            trigger.showFields?.forEach(f => {
-                if (!fieldsToShow.has(f)) fieldsToHide.add(f);
+            //only applying hides if no one else claimed to show it
+            field.triggers.forEach(trigger => {
+                trigger.showFields?.forEach(f => {
+                    if (!fieldsToShow.has(f)) fieldsToHide.add(f);
+                });
+                trigger.hideFields?.forEach(f => {
+                    if (!fieldsToHide.has(f)) fieldsToShow.add(f);
+                });
             });
-            trigger.hideFields?.forEach(f => {
-                if (!fieldsToHide.has(f)) fieldsToShow.add(f);
-            });
-        });
-    }
+        }
 
-});
+    });
     // removing conflicts
     fieldsToShow.forEach(f => fieldsToHide.delete(f));
-    fieldsToShow.forEach(showField);
-    fieldsToHide.forEach(hideField);
+    fieldsToShow.forEach(f => showField(f, formId));
+    fieldsToHide.forEach(f => hideField(f, formId));
     return parsedSchema;
 }

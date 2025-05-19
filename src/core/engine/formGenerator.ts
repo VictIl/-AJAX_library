@@ -48,8 +48,10 @@ export class FormGenerator {
         this.formEl.id = this.formId;
         this.formEl.classList.add(`template-${parsedSchema.formOptions?.template || "default"}`);
         if (!this.formEl.dataset.correlationId) {
+            // generating a correlation ID for debugging if missing
             this.formEl.dataset.correlationId = this.generateUUID();
         }
+        // attaching internal references for updates, state, and field lookup
         (this.formEl as any).__fieldUpdateMap = {};
         (this.formEl as any).__formDataRef = this.formData;
         (this.formEl as any).__fieldMap = Object.fromEntries(
@@ -87,7 +89,7 @@ export class FormGenerator {
      */
     public generate(): HTMLElement {
         Logger.logInfo("Generating form...", "FormGenerator", this.formId);
-
+        // evaluating initial visibility conditions before rendering
         const updatedSchema = evaluateConditions(this.parsedSchema, this.formData,this.formId);
         const submitBtn = createSubmitButton(this.parsedSchema.formOptions,this.formId);
         submitBtn.addEventListener("click", (e) => {
@@ -104,6 +106,7 @@ export class FormGenerator {
             this.parsedSchema.formOptions!.showProgressBar = false;
         }
         this.parsedSchema.fields.forEach(field => {
+            // preloading options for dependent fields with a known parent value
             if (field.dependsOn && field.dataEndpoint && (field.type === "radio" || field.type === "select"|| field.type === "autocomplete")) {
                 const parentValue = this.formData[field.dependsOn];
                 if (parentValue) {
@@ -126,22 +129,21 @@ export class FormGenerator {
                 }
             }
         });
+        // generating layout wrappers for fields
         const layoutMap = this.layoutRenderer.render();
-
         updatedSchema.fields.forEach(field => {
+            // rendering field and retrieving main input element
             const fieldWrapper = createFieldElement(field);
-            const fieldEl = fieldWrapper.querySelector("input, select, textarea") as HTMLInputElement | HTMLSelectElement;
-
-            if (!fieldEl) return;
-
-             const errorContainer = fieldWrapper.querySelector(`#error-${field.id}`) as HTMLDivElement;
-
+            const fieldEl=fieldWrapper.querySelector("input, select, textarea") as HTMLInputElement | HTMLSelectElement;
+            if (!fieldEl)return;
+             const errorContainer=fieldWrapper.querySelector(`#error-${field.id}`) as HTMLDivElement;
+            // assigning update function for value change, validation, and save
             const updateValue = this.createUpdateValueFunction(field, fieldEl, errorContainer);
             (this.formEl as any).__fieldUpdateMap[field.id] = updateValue;
             this.initializeFieldElement(field, fieldWrapper, fieldEl);
 
-
-            if (field.type !== "radio") {
+            if (field.type!=="radio") {
+                // attaching input listener for syncing and validation
                 fieldEl.addEventListener("input", updateValue);
             }
             if (field.type === "radio") {
@@ -160,22 +162,15 @@ export class FormGenerator {
                     void AJAXHandler.fetchSuggestions(field.dataEndpoint!, typedValue, field.id, this.formEl,parentValue);
                 });
             }
-
+            // resolving wrapper and appending field elements
             const wrapper = layoutMap.get(field.id) || this.createDefaultWrapper(field.id);
-
             Array.from(fieldWrapper.childNodes).forEach((child) => {
                 wrapper.appendChild(child);
             });
-
             if (field.dataEndpoint && (field.type === "select" || field.type === "radio")) {
                 const parentValue =field.dependsOn? this.formData[field.dependsOn]:"";
-
                 void AJAXHandler.fetchOptionsWithValue(
-                    field.dataEndpoint,
-                    parentValue,
-                    field.id,
-                    this.formEl,
-                    this.savedData[field.id]
+                    field.dataEndpoint, parentValue, field.id, this.formEl, this.savedData[field.id]
                 );
             }
            if (!layoutMap.get(field.id)) this.formEl.appendChild(wrapper);
@@ -183,6 +178,7 @@ export class FormGenerator {
         });
 
         updatedSchema.fields.forEach(field => {
+            // auto-selecting default for plain select field
             if (field.type === "select" && !field.dataEndpoint && !this.formData[field.id]) {
                 const selectEl = this.formEl.querySelector(`select#${field.id}`) as HTMLSelectElement;
                 if (selectEl && selectEl.options.length > 0) {
@@ -194,6 +190,7 @@ export class FormGenerator {
                     if (updateFn) updateFn();
                 }
             }else if (field.type === "radio" && !field.dataEndpoint && !this.formData[field.id]) {
+                // auto-selecting default for plain radio field
                 const radios = this.formEl.querySelectorAll<HTMLInputElement>(
                     `input[type="radio"][name="${field.id}"]`
                 );
@@ -202,7 +199,6 @@ export class FormGenerator {
                     firstRadio.checked = true;
                     this.formData[field.id]=firstRadio.value;
                     field.value = firstRadio.value;
-
                     const updateFn = (this.formEl as any).__fieldUpdateMap?.[field.id];
                     if(updateFn) updateFn();
                 }
@@ -220,20 +216,17 @@ export class FormGenerator {
      * @param value - The new value of the field.
      */
     private updateDependentFields(fieldId: string, value: any): void {
+        // creating a queue to track dependency resolution chain
         const queue: { fieldId: string; value: any }[] = [{ fieldId, value }];
-
         while (queue.length>0){
             const { fieldId: currentFieldId, value: currentValue } = queue.shift()!;
 
             this.parsedSchema.fields.forEach(depField => {
                 if (depField.dependsOn === currentFieldId && depField.dataEndpoint) {
+                    // fetching updated options for dependent select/radio fields
                     if (depField.type === "radio" || depField.type === "select") {
                         void AJAXHandler.fetchOptionsWithValue(
-                            depField.dataEndpoint,
-                            currentValue,
-                            depField.id,
-                            this.formEl,
-                            this.savedData[depField.id]
+                            depField.dataEndpoint, currentValue, depField.id, this.formEl, this.savedData[depField.id]
                         );
                     } else if (depField.type === "autocomplete") {
                         //reset value
@@ -243,16 +236,10 @@ export class FormGenerator {
                         this.formData[depField.id] = "";
                         const updateFn = (this.formEl as any).__fieldUpdateMap?.[depField.id];
                         if (updateFn) updateFn();
-
-                        void AJAXHandler.fetchSuggestions(
-                            depField.dataEndpoint,
-                            "",
-                            depField.id,
-                            this.formEl,
-                            currentValue
-                        );
+                        void AJAXHandler.fetchSuggestions(depField.dataEndpoint, "", depField.id, this.formEl, currentValue);
                     }
                     const nextValue = this.formData[depField.id];
+                    // queuing next level of dependencies for recursive resolution
                     if (nextValue !== undefined && nextValue !== null) {
                         queue.push({ fieldId: depField.id, value: nextValue });
                     }
@@ -268,7 +255,6 @@ export class FormGenerator {
      */
     private createDefaultWrapper(fieldId: string): HTMLDivElement {
         const wrapper = document.createElement("div");
-
         wrapper.id = `container-${fieldId}`;
         wrapper.classList.add("field-wrapper");
         return wrapper;
@@ -286,6 +272,7 @@ export class FormGenerator {
         fieldWrapper: HTMLElement,
         fieldEl: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
     ): void {
+        // retrieving saved value if it exists
         const savedValue = this.savedData[field.id];
 
         if (field.type === "checkbox") {
@@ -316,7 +303,6 @@ export class FormGenerator {
             if (updateFn) updateFn();
 
         }
-
         if (field.type === "image") {
             const updateValue = () => {
                 const getter = (fieldEl as any).getImages;
@@ -354,7 +340,7 @@ export class FormGenerator {
             };
             fieldEl.setAttribute("autocomplete", autocompleteMap[field.type] || "on");
         }
-
+        // triggering input to recalculate length-based validation on init
         if ((field.type === "text" || field.type === "textarea") &&
             field.validations?.some(v => v.rule === "maxLength")) {
             fieldEl.dispatchEvent(new Event("input", { bubbles: true }));
@@ -376,10 +362,7 @@ export class FormGenerator {
     ): () => void {
         return (e?: Event) => {
             let value: any;
-
-            if (field.type === "checkbox") {
-                value = (fieldEl as HTMLInputElement).checked;
-
+            if (field.type === "checkbox") {value = (fieldEl as HTMLInputElement).checked;
             } else if (field.type === "image") {
                 const getBase64s = (fieldEl as any).getImages;
                 if (typeof getBase64s === "function") {
@@ -390,17 +373,16 @@ export class FormGenerator {
             } else if (field.type === "radio" && e?.target instanceof HTMLInputElement) {
                 value = e.target.value;
             } else if (field.type === "phone") {
+                //phone formatting
                 const input = fieldEl as HTMLInputElement;
                 const oldVal = input.value;
                 const oldPos = input.selectionStart || 0;
                 const digitsBeforeCursor = oldVal.slice(0, oldPos).replace(/\D/g, "").length;
                 const digits = oldVal.replace(/\D/g, "");
-
                 let formatted: string;
                 if (digits.length > 6) formatted = `+${digits.slice(0,3)} ${digits.slice(3,6)} ${digits.slice(6)}`;
                 else if (digits.length > 3) formatted = `+${digits.slice(0,3)} ${digits.slice(3)}`;
                 else formatted = `+${digits}`;
-
                 let cur = 0, seenDigits = 0;
                 while (cur < formatted.length && seenDigits < digitsBeforeCursor) {
                     if (/\d/.test(formatted[cur])) seenDigits++;
@@ -413,16 +395,18 @@ export class FormGenerator {
             } else {
                 value = (fieldEl as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
             }
-
+            // saving field value and updating form state
             field.value = value;
             this.formData[field.id] = value;
-
+            field.value = value;
+            this.formData[field.id] = value;
+            // triggering dependent field refresh
             this.updateDependentFields(field.id, value);
             this.debouncedSave({ ...this.formData });
             if (this.options?.onFieldChange) {
                 this.options.onFieldChange({ ...this.formData }, field.id);
             }
-
+            // running validation and applying feedback styles
             const result = validateField(field, this.errorHandler, this.formId);
             fieldEl.classList.toggle("valid", result.valid);
             fieldEl.classList.toggle("invalid", !result.valid);
@@ -435,9 +419,11 @@ export class FormGenerator {
                 errorContainer.innerText = "";
                 errorContainer.style.display = "none";
                 this.errorHandler.clearFieldError(field.id);
+                // running async validation if defined
                 if (field.asyncValidationEndpoint) {
                     void validateAsyncField(field, this.errorHandler, this.formId);
                 }
+                // seeing if visibility needs to be updated
                 if (field.triggers?.length) {
                     setTimeout(() => evaluateConditions(this.parsedSchema, this.formData), 0);
                 }
@@ -455,31 +441,28 @@ export class FormGenerator {
      * (`formOptions.messageOnSubmit`) for 5 seconds.
      */
     private async triggerSubmit(): Promise<void> {
+        // sanitizing all string values in formData before validation
         Object.keys(this.formData).forEach(key => {
             const val = this.formData[key];
-            if (typeof val === "string") {
-                this.formData[key] = sanitizeInput(val);
-            }
+            if (typeof val === "string") {this.formData[key] = sanitizeInput(val);}
         });
         const isValid = await this.validateBeforeSubmit();
         if (isValid) {
-            Logger.logInfo("Successfully submitted.", "FormGenerator", this.formId);
-
             const submitEvent = new Event("formSubmitted", { bubbles: true });
             this.formEl.dispatchEvent(submitEvent);
-
-            if (this.parsedSchema.formOptions?.clearOnSubmit) {
-                const stateManager = this.options?.stateManager ?? new StateManager(new DefaultLocalRepository());
-                setTimeout(() => {
-                    this.resetForm();
-                }, 0);
-                stateManager.clearState(this.formId);
-            }
+            // dispatching custom event on successful submission
             if (this.parsedSchema.formOptions?.messageOnSubmit) {
                 let banner = this.formEl.querySelector(".form-banner");
                 if (!banner) {
                     banner = document.createElement("div");
                     banner.classList.add("form-banner");
+                }
+                if (this.parsedSchema.formOptions?.clearOnSubmit) {
+                    const stateManager = this.options?.stateManager ?? new StateManager(new DefaultLocalRepository());
+                    this.resetForm();
+                    stateManager.clearState(this.formId);
+                }
+                if (!banner.isConnected) {
                     const progressBar = this.formEl.querySelector(".progress-bar-container");
                     if (progressBar) {
                         progressBar.insertAdjacentElement("afterend", banner);
@@ -487,13 +470,18 @@ export class FormGenerator {
                         this.formEl.insertBefore(banner, this.formEl.firstChild);
                     }
                 }
-
-                banner.classList.remove("success", "failure");
+                banner.classList.remove("failure");
                 banner.classList.add("visible", "success");
                 banner.textContent = this.parsedSchema.formOptions.messageOnSubmit;
+
                 setTimeout(() => {
                     banner.classList.remove("visible", "success");
-                }, 5000);
+                }, 7000);
+            } else if (this.parsedSchema.formOptions?.clearOnSubmit) {
+                // resetting form and clearing saved state if configured
+                const stateManager = this.options?.stateManager ?? new StateManager(new DefaultLocalRepository());
+                this.resetForm();
+                stateManager.clearState(this.formId);
             }
         } else {
             Logger.logWarning("Submission blocked due to failed validation.", "triggerSubmit", this.formId);
@@ -554,12 +542,11 @@ export class FormGenerator {
      * Supports field-to-field navigation and optional final submission.
      */
     private addGlobalFieldNavigation(): void {
+        // collecting all enabled input fields for navigation
         const fields = Array.from(this.formEl.querySelectorAll("input, select, textarea"))
             .filter(el => !(el as HTMLInputElement).disabled);
-
         const total = fields.length;
         let currentIndex = 0;
-
         const focusAt = (index: number) => {
             if (fields[index]) {
                 (fields[index] as HTMLElement).focus();
@@ -569,8 +556,8 @@ export class FormGenerator {
         this.formEl.addEventListener("keydown", (e) => {
             const active=document.activeElement as HTMLElement;
             const isTextInput=active?.tagName==="INPUT"||active?.tagName==="TEXTAREA"||active?.tagName==="SELECT";
-
             if(!isTextInput) return;
+            // skipping keyboard navigation if autocomplete dropdown is open
             if(active.classList.contains("autocomplete-input") && ["ArrowUp", "ArrowDown", "Enter"].includes(e.key)) {
                 return;
             }
@@ -598,10 +585,13 @@ export class FormGenerator {
      * Also resets layout step if step-based layout is enabled.
      */
     public resetForm(): void {
+        // temporarily disabling logging to avoid noise during reset
+        const prevLogging = Logger['config'].loggingEnabled;
+        Logger['config'].loggingEnabled = false;
         Object.keys(this.formData).forEach((key) => delete this.formData[key]);
         this.formEl.reset();
         this.errorHandler.clearFormError();
-
+        // syncing internal state with DOM values after reset
         this.parsedSchema.fields.forEach((field) => {
             const fieldEl = this.formEl.querySelector(`#${field.id}`) as HTMLInputElement | HTMLSelectElement;
 
@@ -612,20 +602,17 @@ export class FormGenerator {
             } else if (field.type === "radio") {
                 const checked = this.formEl.querySelector(`input[type="radio"][name="${field.id}"]:checked`) as HTMLInputElement;
                 this.formData[field.id] = checked?.value || "";
-            } else {
-                this.formData[field.id] = fieldEl.value;
-            }
-
+            } else {this.formData[field.id] = fieldEl.value;}
             const updateFn = (this.formEl as any).__fieldUpdateMap?.[field.id];
             if (updateFn) updateFn();
         });
-        if (this.parsedSchema.formOptions?.useSteps) {
-            this.layoutRenderer?.resetToFirstStep();
-        }
-        evaluateConditions(this.parsedSchema, this.formData);
         this.parsedSchema.fields.forEach((field) => {
             this.errorHandler.clearFieldError(field.id);
         });
-
+        // restoring previous logging config
+        Logger['config'].loggingEnabled = prevLogging;
+        if (this.parsedSchema.formOptions?.useSteps) {this.layoutRenderer?.resetToFirstStep();}
+        // re-evaluating visibility conditions
+        evaluateConditions(this.parsedSchema, this.formData);
     }
 }

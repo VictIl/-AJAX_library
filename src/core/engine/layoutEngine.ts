@@ -101,6 +101,7 @@ export class LayoutRenderer {
      */
     private renderStepLayout(): Map<string, HTMLElement> {
         if (!this.layout) return this.fieldMap;
+        // building each step block with navigation and wrappers
         this.layout.forEach((stepBlock, index) => {
             const stepEl = document.createElement("section");
             stepEl.classList.add("form-step");
@@ -112,12 +113,10 @@ export class LayoutRenderer {
                 stepEl.appendChild(desc);
                 stepEl.classList.add("form-section");
             }
-
             if (index !== 0) stepEl.style.display = "none";
-
             const row = document.createElement("div");
             row.classList.add("layout-row");
-
+            // mapping field wrappers per step
             stepBlock.columns.forEach((col) => {
                 const colEl = document.createElement("div");
                 colEl.classList.add("layout-column");
@@ -284,13 +283,12 @@ export class LayoutRenderer {
                 this.updateButtons();
             }
         };
+        // validating before allowing step forward
         nextBtn.onclick = async (e) => {
             e.preventDefault();
             const stepEl = this.stepWrappers[this.currentStep];
             const isValid = await validateFieldsInStep(stepEl, this.allFieldDefs!, this.errorHandler!,this.formEl.id);
-
             if (!isValid) return;
-
             if (this.currentStep < this.stepWrappers.length - 1) {
                 this.currentStep++;
                 this.showStep(this.currentStep);
@@ -338,6 +336,7 @@ export class LayoutRenderer {
      * @param fieldId - The ID of the field that caused validation failure.
      */
     public showStepContainingField(fieldId: string) {
+        // locating the step that contains the target field
         const stepContainers = this.formEl.querySelectorAll<HTMLElement>(".form-step[data-step-index]");
 
         for (let i = 0; i < stepContainers.length; i++) {

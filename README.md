@@ -2,6 +2,8 @@
 
 A lightweight, modular, and extensible library for dynamic form generation using JSON schemas and real-time AJAX updates.
 
+Source code: [AJAX Form Generation Library on GitLab](https://gitlab.fel.cvut.cz/ilienvik/ajax_library)
+
 ---
 ## Contents
 

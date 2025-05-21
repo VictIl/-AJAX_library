@@ -19,14 +19,12 @@ describe("evaluateConditions", () => {
             {
                 id: "triggerText",
                 type: "text",
-                triggers: [
-                    { value: "show", showFields: ["fieldA", "fieldD"], hideFields: ["fieldC"] }
+                triggers: [{ value: "show", showFields: ["fieldA", "fieldD"], hideFields: ["fieldC"] }
                 ]
             },
             {
-                id: "triggerRadio",
-                type: "radio",
-                options: ["X", "Y"],
+                id: "triggerRadio", type: "radio",
+                options: ["X","Y"],
                 triggers: [
                     { value: "X", showFields: ["fieldC"] },
                     { value: "Y", hideFields: ["fieldC"] }

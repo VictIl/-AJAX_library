@@ -6,19 +6,12 @@ describe("evaluateConditions", () => {
     <div id="container-note" style="display:none"></div>
     <div id="submit-btn"></div>
   `;
-
-    const schema = {
+    const schema={
         formId: "test-form",
         fields: [
             {
-                id: "gender",
-                type: "select",
-                triggers: [
-                    {
-                        value: "Other",
-                        showFields: ["note"]
-                    }
-                ]
+                id: "gender", type: "select",
+                triggers: [{value: "Other", showFields: ["note"]}]
             },
             { id: "note", type: "text" }
         ],
@@ -41,13 +34,13 @@ describe("evaluateConditions", () => {
 describe("ErrorHandler", () => {
     let formEl: HTMLElement;
 
-    beforeEach(() => {
+    beforeEach(() =>{
         document.body.innerHTML = `<form><div id="error-test"></div></form>`;
-        formEl = document.querySelector("form")!;
+        formEl=document.querySelector("form")!;
     });
 
     it("should display and clear field error", () => {
-        const handler = new ErrorHandler(formEl);
+        const handler=new ErrorHandler(formEl);
         handler.showFieldError("test", "Test error");
         expect((document.getElementById("error-test") as HTMLElement).innerText).toBe("Test error");
 
@@ -56,11 +49,10 @@ describe("ErrorHandler", () => {
     });
 
     it("should display and clear form error", () => {
-        const handler = new ErrorHandler(formEl);
+        const handler=new ErrorHandler(formEl);
         handler.showFormError("Form failed");
-        const banner = formEl.querySelector(".form-banner")!;
+        const banner=formEl.querySelector(".form-banner")!;
         expect(banner.textContent).toBe("Form failed");
-
         handler.clearFormError();
         expect(banner.textContent).toBe("");
     });

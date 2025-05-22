@@ -3,14 +3,13 @@ import {FormContextRegistry} from "../../src/utils/formContextRegistry";
 
 describe("Logger", () => {
     let consoleInfoSpy: jest.SpyInstance;
-    let consoleWarnSpy: jest.SpyInstance;
-    let consoleErrorSpy: jest.SpyInstance;
+    let consoleWarnSpy:jest.SpyInstance;
+    let consoleErrorSpy:jest.SpyInstance;
 
     beforeEach(() => {
         consoleInfoSpy = jest.spyOn(console, "info").mockImplementation(() => {});
         consoleWarnSpy = jest.spyOn(console, "warn").mockImplementation(() => {});
         consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
-
         const localStorageMock = {
             getItem: jest.fn(() => "[]"),
             setItem: jest.fn(),
@@ -21,14 +20,12 @@ describe("Logger", () => {
             writable: true,
             configurable: true,
         });
-
         Logger.configure({
             loggingEnabled: true,
             developerErrorCallback: jest.fn(),
             forwardWarningsAsErrors: false
         });
     });
-
 
     afterEach(() => {
         jest.clearAllMocks();
@@ -87,10 +84,8 @@ describe("Logger", () => {
         expect(consoleInfoSpy).toHaveBeenCalledWith(
             `[${formId}] [INFO] [LoggerTest] (CID: ${fakeCorrelationId}) Correlated info`
         );
-        // checking that localStorage key includes formId
         expect(localStorage.setItem).toHaveBeenCalledWith(
-            `logs-${formId}`,
-            expect.stringContaining("Correlated info")
+            `logs-${formId}`,expect.stringContaining("Correlated info")
         );
     });
 });

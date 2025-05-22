@@ -2,46 +2,40 @@ import { evaluateConditions } from "../../src/core/engine/conditionalLogicHandle
 import { ParsedSchema } from "../../src/types";
 
 describe("evaluateConditions", () => {
-    const baseSchema: ParsedSchema = {
+    const baseSchema: ParsedSchema={
         formId: "testForm",
-        formOptions: {},
-        layout: [],
-        fields: [
-            {
-                id: "triggerSelect",
-                type: "select",
-                options: ["Show A", "Show B"],
+        formOptions:{},
+        layout:[],
+        fields: [{
+                id: "triggerSelect", type: "select", options: ["Show A", "Show B"],
                 triggers: [
                     { value: "Show A", showFields: ["fieldA"], hideFields: ["fieldB"] },
                     { value: "Show B", showFields: ["fieldB"], hideFields: ["fieldA"] }
                 ]
-            },
-            {
-                id: "triggerText",
-                type: "text",
-                triggers: [{ value: "show", showFields: ["fieldA", "fieldD"], hideFields: ["fieldC"] }
-                ]
-            },
-            {
-                id: "triggerRadio", type: "radio",
-                options: ["X","Y"],
-                triggers: [
-                    { value: "X", showFields: ["fieldC"] },
-                    { value: "Y", hideFields: ["fieldC"] }
-                ]
-            },
-            {
-                id: "triggerCheckbox",
-                type: "checkbox",
-                triggers: [
-                    { value: true, showFields: ["fieldD"] },
-                    { value: false, hideFields: ["fieldD"] }
-                ]
-            },
-            { id: "fieldA", type: "text" },
-            { id: "fieldB", type: "text" },
-            { id: "fieldC", type: "text" },
-            { id: "fieldD", type: "text" }
+        },
+        {
+            id: "triggerText", type:"text",
+            triggers: [{ value: "show", showFields:["fieldA", "fieldD"], hideFields: ["fieldC"] }
+            ]
+        },
+        {
+            id: "triggerRadio",type: "radio",options:["X","Y"],
+            triggers: [
+                { value: "X", showFields:["fieldC"]},
+                {value:"Y", hideFields:["fieldC"]}
+            ]
+        },
+        {
+            id: "triggerCheckbox",type: "checkbox",
+            triggers: [
+                { value: true,showFields:["fieldD"] },
+                { value: false,hideFields:["fieldD"] }
+            ]
+        },
+        { id: "fieldA", type: "text" },
+        { id: "fieldB", type: "text" },
+        { id: "fieldC", type: "text" },
+        { id: "fieldD", type: "text" }
         ]
     };
 
@@ -61,7 +55,7 @@ describe("evaluateConditions", () => {
     });
 
     it("should show fieldD if checkbox is true", () => {
-        const updated = evaluateConditions(baseSchema, { triggerCheckbox: true });
+        const updated = evaluateConditions(baseSchema,{ triggerCheckbox:true });
         expect(updated).toBeDefined();
     });
 

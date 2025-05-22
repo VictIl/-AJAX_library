@@ -2,10 +2,8 @@ import { evaluateConditions } from "../../src/core/engine/conditionalLogicHandle
 import { ErrorHandler } from "../../src/formProcessing/errorHandler";
 
 describe("evaluateConditions", () => {
-    document.body.innerHTML = `
-    <div id="container-note" style="display:none"></div>
-    <div id="submit-btn"></div>
-  `;
+    document.body.innerHTML = `<div id="container-note" style="display:none"></div>
+    <div id="submit-btn"></div>`;
     const schema={
         formId: "test-form",
         fields: [
@@ -15,7 +13,7 @@ describe("evaluateConditions", () => {
             },
             { id: "note", type: "text" }
         ],
-        layout: [],
+        layout:[],
         formOptions: {}
     };
 
@@ -31,7 +29,7 @@ describe("evaluateConditions", () => {
     });
 });
 
-describe("ErrorHandler", () => {
+describe("Error handling", () => {
     let formEl: HTMLElement;
 
     beforeEach(() =>{

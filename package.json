@@ -33,7 +33,7 @@
     "start": "serve -l 3000 .",
     "test:e2e": "npx wdio run wdio.conf.js",
     "check:size": "gzip-size dist/index.js dist/advanced.js dist/frameworkAdapters/react/index.js",
-    "test:unit": "tsc -p tsconfig.jest.json --noEmit && jest --config jest.config.js"
+    "test:unit": "tsc -p tsconfig.jest.json --noEmit && jest --config jest.config.js --coverage"
   },
   "keywords": [],
   "author": "",

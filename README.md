@@ -37,7 +37,7 @@ To test the packaged library in the demo app:
 1. Navigate to the demo app folder.
 2. Install the library using the tarball file:
 ```bash
-npm install ../library/dist/dynamic-form-library-1.0.0.tgz
+npm install ../dynamic-form-library/dynamic-form-library-1.0.0.tgz
 ```
 3. Start the app as per demo instructions.
 
